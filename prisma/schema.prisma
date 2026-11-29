@@ -123,6 +123,9 @@ model BankAccount {
 
   trips    Trip[]
   expenses Expense[]
+  fuelEntries FuelEntry[]
+  tyres    Tyre[]
+  driverAdvances DriverAdvance[]
 
   @@unique([bankName, accountNumber])
   @@index([isActive])
@@ -256,6 +259,7 @@ model Driver {
   attendance         DriverAttendance[]
   vehicleExpenses    DriverVehicleExpense[]
   expenses           Expense[]
+  fuelEntries        FuelEntry[]
 
   @@index([fullName])
   @@index([status])
@@ -263,16 +267,19 @@ model Driver {
 }
 
 model DriverAdvance {
-  id          String   @id @default(cuid())
-  driverId    String
-  amount      Decimal  @db.Decimal(10, 2)
-  advanceDate DateTime @default(now())
-  notes       String?
-  createdAt   DateTime @default(now())
+  id            String   @id @default(cuid())
+  driverId      String
+  bankAccountId String?
+  amount        Decimal  @db.Decimal(10, 2)
+  advanceDate   DateTime @default(now())
+  notes         String?
+  createdAt     DateTime @default(now())
 
-  driver Driver @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  driver      Driver       @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  bankAccount BankAccount? @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
 
   @@index([driverId, advanceDate])
+  @@index([bankAccountId])
   @@map("driver_advances")
 }
 
@@ -406,7 +413,8 @@ model FuelEntry {
   id              String     @id @default(cuid())
   entryDate       DateTime
   vehicleId       String
-  station         String
+  driverId        String?
+  bankAccountId   String?
   fuelType        FuelType   @default(DIESEL)
   litres          Decimal    @db.Decimal(10, 2)
   ratePerLitre    Decimal    @db.Decimal(10, 2)
@@ -418,10 +426,14 @@ model FuelEntry {
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 
-  vehicle      Vehicle @relation(fields: [vehicleId], references: [id])
-  createdBy    User?   @relation("FuelEntryCreatedBy", fields: [createdById], references: [id])
+  vehicle      Vehicle      @relation(fields: [vehicleId], references: [id])
+  driver       Driver?      @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  bankAccount  BankAccount? @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
+  createdBy    User?        @relation("FuelEntryCreatedBy", fields: [createdById], references: [id])
 
   @@index([vehicleId, entryDate])
+  @@index([driverId])
+  @@index([bankAccountId])
   @@index([entryDate])
   @@map("fuel_entries")
 }
@@ -456,6 +468,8 @@ model Tyre {
   axlePosition    String
   brand           String
   size            String
+  vendorName      String?
+  bankAccountId   String?
   purchaseDate    DateTime
   purchaseCost    Decimal    @db.Decimal(10, 2)
   billUrl         String?
@@ -466,9 +480,11 @@ model Tyre {
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 
-  vehicle Vehicle @relation(fields: [vehicleId], references: [id])
+  vehicle     Vehicle      @relation(fields: [vehicleId], references: [id])
+  bankAccount BankAccount? @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
 
   @@index([vehicleId])
+  @@index([bankAccountId])
   @@index([status])
   @@map("tyres")
 }

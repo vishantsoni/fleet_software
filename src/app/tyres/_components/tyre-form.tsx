@@ -12,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { SearchableSelect } from '@/components/ui/searchable-select'
 import {
   Dialog,
   DialogContent,
@@ -19,6 +20,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { listVehiclesAction } from '@/server/actions/vehicles'
+import { listBankAccountsAction } from '@/server/actions/finance'
 import { useToast } from '@/components/ui/toast'
 import { uploadBill } from '@/lib/upload-bill'
 
@@ -43,6 +45,7 @@ interface TyreFormProps {
 export function TyreForm({ tyre, onClose, onSuccess }: TyreFormProps) {
   const [loading, setLoading] = useState(false)
   const [vehicles, setVehicles] = useState<VehicleOption[]>([])
+  const [bankAccounts, setBankAccounts] = useState<{ id: string; bankName: string; accountNumber: string; isActive: boolean }[]>([])
   const { toast } = useToast()
 
   const [formData, setFormData] = useState({
@@ -50,6 +53,8 @@ export function TyreForm({ tyre, onClose, onSuccess }: TyreFormProps) {
     axlePosition: tyre?.axlePosition || '',
     brand: tyre?.brand || '',
     size: tyre?.size || '',
+    vendorName: tyre?.vendorName || '',
+    bankAccountId: tyre?.bankAccountId || '',
     purchaseDate: tyre?.purchaseDate
       ? new Date(tyre.purchaseDate).toISOString().split('T')[0]
       : new Date().toISOString().split('T')[0],
@@ -68,6 +73,8 @@ export function TyreForm({ tyre, onClose, onSuccess }: TyreFormProps) {
         axlePosition: tyre.axlePosition || '',
         brand: tyre.brand || '',
         size: tyre.size || '',
+        vendorName: tyre.vendorName || '',
+        bankAccountId: tyre.bankAccountId || '',
         purchaseDate: tyre.purchaseDate
           ? new Date(tyre.purchaseDate).toISOString().split('T')[0]
           : new Date().toISOString().split('T')[0],
@@ -96,6 +103,11 @@ export function TyreForm({ tyre, onClose, onSuccess }: TyreFormProps) {
       }
     }
     fetchVehicles()
+    listBankAccountsAction(true)
+      .then((accounts) => setBankAccounts(accounts))
+      .catch(() => {
+        // Silently fail - bank list will be empty
+      })
   }, [])
 
   const validateForm = () => {
@@ -134,6 +146,8 @@ export function TyreForm({ tyre, onClose, onSuccess }: TyreFormProps) {
         axlePosition: formData.axlePosition,
         brand: formData.brand,
         size: formData.size,
+        vendorName: formData.vendorName || null,
+        bankAccountId: formData.bankAccountId || null,
         purchaseDate: new Date(formData.purchaseDate).toISOString(),
         purchaseCost: Number(formData.purchaseCost),
         billUrl,
@@ -182,18 +196,20 @@ export function TyreForm({ tyre, onClose, onSuccess }: TyreFormProps) {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="vehicleId">Vehicle *</Label>
-              <Select value={formData.vehicleId} onValueChange={(value) => handleChange('vehicleId', value)} disabled={loading}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select vehicle" />
-                </SelectTrigger>
-                <SelectContent>
-                  {vehicles.map((vehicle) => (
-                    <SelectItem key={vehicle.id} value={vehicle.id}>
-                      {vehicle.vehicleNo} - {vehicle.makeModel}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <SearchableSelect
+                id="vehicleId"
+                value={formData.vehicleId}
+                onChange={(value) => handleChange('vehicleId', value)}
+                placeholder="Select vehicle"
+                searchPlaceholder="Search vehicle..."
+                emptyMessage="No vehicles found"
+                disabled={loading}
+                options={vehicles.map((vehicle) => ({
+                  value: vehicle.id,
+                  label: vehicle.vehicleNo,
+                  hint: vehicle.makeModel,
+                }))}
+              />
               {errors.vehicleId && <p className="text-sm text-destructive">{errors.vehicleId}</p>}
             </div>
 
@@ -236,6 +252,42 @@ export function TyreForm({ tyre, onClose, onSuccess }: TyreFormProps) {
                 disabled={loading}
               />
               {errors.size && <p className="text-sm text-destructive">{errors.size}</p>}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="vendorName">Vendor Name</Label>
+              <Input
+                id="vendorName"
+                value={formData.vendorName}
+                onChange={(e) => handleChange('vendorName', e.target.value)}
+                placeholder="e.g. MRF Tyre Dealer"
+                disabled={loading}
+              />
+              {errors.vendorName && <p className="text-sm text-destructive">{errors.vendorName}</p>}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="bankAccountId">Bank Account</Label>
+              <Select
+                value={formData.bankAccountId || 'none'}
+                onValueChange={(value) => handleChange('bankAccountId', value === 'none' ? '' : value)}
+                disabled={loading}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select bank account" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Not selected</SelectItem>
+                  {bankAccounts.map((account) => (
+                    <SelectItem key={account.id} value={account.id}>
+                      {account.bankName} - {account.accountNumber}{account.isActive ? '' : ' (Inactive)'}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {errors.bankAccountId && <p className="text-sm text-destructive">{errors.bankAccountId}</p>}
             </div>
           </div>
 

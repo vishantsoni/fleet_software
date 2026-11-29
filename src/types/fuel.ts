@@ -2,7 +2,8 @@ export interface FuelEntry {
   id: string
   entryDate: Date
   vehicleId: string
-  station: string
+  driverId?: string | null
+  bankAccountId?: string | null
   fuelType: 'DIESEL' | 'PETROL' | 'CNG' | 'ELECTRIC'
   litres: number
   ratePerLitre: number
@@ -18,7 +19,8 @@ export interface FuelEntry {
 export interface CreateFuelEntryInput {
   entryDate: Date
   vehicleId: string
-  station: string
+  driverId?: string | null
+  bankAccountId?: string | null
   fuelType: 'DIESEL' | 'PETROL' | 'CNG' | 'ELECTRIC'
   litres: number
   ratePerLitre: number

@@ -67,6 +67,9 @@ export class VehicleService {
         fuelEntries: {
           take: 10,
           orderBy: { entryDate: 'desc' },
+          include: {
+            driver: { select: { id: true, fullName: true } },
+          },
         },
         maintenanceJobs: {
           take: 10,

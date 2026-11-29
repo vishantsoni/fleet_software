@@ -1,18 +1,56 @@
 'use client'
 
 import { useState } from 'react'
+import { useRouter, usePathname, useSearchParams } from 'next/navigation'
 import { Tyre } from '@/types/tyre'
 import { Button } from '@/components/ui/button'
 import { formatCurrency, formatDate } from '@/server/utils/formatters'
 import { Badge } from '@/components/ui/badge'
+import { ChevronLeft, ChevronRight, Trash2 } from 'lucide-react'
 import { TyreForm } from './tyre-form'
 
 interface TyreTableProps {
   tyres: Tyre[]
+  page?: number
+  total?: number
+  pageSize?: number
 }
 
-export function TyreTable({ tyres }: TyreTableProps) {
+export function TyreTable({ tyres, page = 1, total = 0, pageSize = 10 }: TyreTableProps) {
+  const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
   const [editingTyre, setEditingTyre] = useState<Tyre | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const totalPages = Math.max(1, Math.ceil(total / pageSize))
+
+  const goToPage = (nextPage: number) => {
+    const params = new URLSearchParams(searchParams.toString())
+    if (nextPage <= 1) {
+      params.delete('page')
+    } else {
+      params.set('page', String(nextPage))
+    }
+    const query = params.toString()
+    router.push(query ? `${pathname}?${query}` : pathname)
+  }
+
+  const handleDelete = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this tyre? This cannot be undone.')) return
+    setDeletingId(id)
+    try {
+      const res = await fetch(`/api/tyres/${id}`, { method: 'DELETE' })
+      if (!res.ok) {
+        const err = await res.json().catch(() => null)
+        throw new Error(err?.error || 'Failed to delete tyre')
+      }
+      router.refresh()
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Failed to delete tyre')
+    } finally {
+      setDeletingId(null)
+    }
+  }
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -38,6 +76,8 @@ export function TyreTable({ tyres }: TyreTableProps) {
               <th className="p-3 text-left font-medium">Axle</th>
               <th className="p-3 text-left font-medium">Brand</th>
               <th className="p-3 text-left font-medium">Size</th>
+              <th className="p-3 text-left font-medium">Vendor</th>
+              <th className="p-3 text-left font-medium">Bank</th>
               <th className="p-3 text-left font-medium">Purchase Date</th>
               <th className="p-3 text-left font-medium">Bill</th>
               <th className="p-3 text-right font-medium">Cost</th>
@@ -50,7 +90,7 @@ export function TyreTable({ tyres }: TyreTableProps) {
           <tbody>
             {tyres.length === 0 ? (
               <tr>
-                <td colSpan={11} className="p-6 text-center text-muted-foreground">
+                <td colSpan={13} className="p-6 text-center text-muted-foreground">
                   No tyres found
                 </td>
               </tr>
@@ -61,6 +101,12 @@ export function TyreTable({ tyres }: TyreTableProps) {
                   <td className="p-3">{tyre.axlePosition}</td>
                   <td className="p-3">{tyre.brand}</td>
                   <td className="p-3">{tyre.size}</td>
+                  <td className="p-3">{tyre.vendorName || '—'}</td>
+                  <td className="p-3">
+                    {tyre.bankAccount
+                      ? `${tyre.bankAccount.bankName} - ${tyre.bankAccount.accountNumber}`
+                      : '—'}
+                  </td>
                   <td className="p-3">{formatDate(tyre.purchaseDate)}</td>
                   <td className="p-3">
                     {tyre.billUrl ? <a href={tyre.billUrl} target="_blank" rel="noreferrer" className="underline">View bill</a> : '—'}
@@ -80,6 +126,16 @@ export function TyreTable({ tyres }: TyreTableProps) {
                           Edit
                         </Button>
                       )}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-red-600 hover:text-red-600"
+                        onClick={() => void handleDelete(tyre.id)}
+                        disabled={deletingId === tyre.id}
+                      >
+                        <Trash2 className="h-4 w-4 mr-1" />
+                        Delete
+                      </Button>
                     </div>
                   </td>
                 </tr>
@@ -116,6 +172,15 @@ export function TyreTable({ tyres }: TyreTableProps) {
                   <span className="text-muted-foreground">Axle:</span> {tyre.axlePosition}
                 </div>
                 <div>
+                  <span className="text-muted-foreground">Vendor:</span> {tyre.vendorName || '—'}
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Bank:</span>{' '}
+                  {tyre.bankAccount
+                    ? `${tyre.bankAccount.bankName} - ${tyre.bankAccount.accountNumber}`
+                    : '—'}
+                </div>
+                <div>
                   <span className="text-muted-foreground">Cost:</span> {formatCurrency(tyre.purchaseCost)}
                 </div>
                 <div>
@@ -146,9 +211,52 @@ export function TyreTable({ tyres }: TyreTableProps) {
                   </Button>
                 </div>
               )}
+              <div className="flex items-center gap-2 pt-2 border-t">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="flex-1 text-red-600 hover:text-red-600"
+                  onClick={() => void handleDelete(tyre.id)}
+                  disabled={deletingId === tyre.id}
+                >
+                  <Trash2 className="h-4 w-4 mr-2" />
+                  Delete
+                </Button>
+              </div>
             </div>
           ))
         )}
+      </div>
+
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-muted-foreground">
+          {total === 0
+            ? 'No tyres'
+            : `Showing ${(page - 1) * pageSize + 1}-${Math.min(page * pageSize, total)} of ${total} tyres`}
+        </p>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => goToPage(page - 1)}
+            disabled={page <= 1}
+          >
+            <ChevronLeft className="mr-1 h-4 w-4" />
+            Previous
+          </Button>
+          <span className="text-sm text-muted-foreground">
+            Page {page} of {totalPages}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => goToPage(page + 1)}
+            disabled={page >= totalPages}
+          >
+            Next
+            <ChevronRight className="ml-1 h-4 w-4" />
+          </Button>
+        </div>
       </div>
 
       {editingTyre && (
@@ -157,6 +265,7 @@ export function TyreTable({ tyres }: TyreTableProps) {
           onClose={() => setEditingTyre(null)}
           onSuccess={() => {
             setEditingTyre(null)
+            router.refresh()
           }}
         />
       )}

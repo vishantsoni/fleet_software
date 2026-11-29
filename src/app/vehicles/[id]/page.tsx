@@ -143,7 +143,7 @@ async function VehicleDetail({ id }: { id: string }) {
                   {vehicle.fuelEntries.map((entry) => (
                     <div key={entry.id} className="flex items-center justify-between p-3 border rounded">
                       <div>
-                        <p className="font-medium">{entry.station}</p>
+                        <p className="font-medium">{entry.driver?.fullName || entry.fuelType}</p>
                         <p className="text-sm text-muted-foreground">
                           {new Date(entry.entryDate).toLocaleDateString()} - {entry.fuelType}
                         </p>

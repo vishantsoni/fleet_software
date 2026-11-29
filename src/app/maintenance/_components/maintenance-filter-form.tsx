@@ -6,6 +6,7 @@ import { Search, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { DatePicker } from '@/components/ui/date-picker'
+import { SearchableSelect } from '@/components/ui/searchable-select'
 
 interface VehicleOption {
   id: string
@@ -23,6 +24,7 @@ export function MaintenanceFilterForm({ vehicles }: MaintenanceFilterFormProps) 
   const searchParams = useSearchParams()
   const [dateFrom, setDateFrom] = useState<string>(searchParams.get('dateFrom') || '')
   const [dateTo, setDateTo] = useState<string>(searchParams.get('dateTo') || '')
+  const [vehicleId, setVehicleId] = useState<string>(searchParams.get('vehicleId') || '')
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -30,7 +32,6 @@ export function MaintenanceFilterForm({ vehicles }: MaintenanceFilterFormProps) 
     const params = new URLSearchParams()
 
     const search = (formData.get('search') as string) || ''
-    const vehicleId = (formData.get('vehicleId') as string) || ''
     const jobType = (formData.get('jobType') as string) || ''
 
     if (search) params.set('search', search)
@@ -61,18 +62,23 @@ export function MaintenanceFilterForm({ vehicles }: MaintenanceFilterFormProps) 
         />
       </div>
 
-      <select
-        name="vehicleId"
-        defaultValue={searchParams.get('vehicleId') || ''}
-        className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm sm:w-auto"
-      >
-        <option value="">All Vehicles</option>
-        {vehicles.map((vehicle) => (
-          <option key={vehicle.id} value={vehicle.id}>
-            {vehicle.vehicleNo} - {vehicle.makeModel}
-          </option>
-        ))}
-      </select>
+      <div className="w-full sm:w-auto">
+        <SearchableSelect
+          value={vehicleId}
+          onChange={setVehicleId}
+          placeholder="All Vehicles"
+          searchPlaceholder="Search vehicle..."
+          emptyMessage="No vehicles found"
+          options={[
+            { value: '', label: 'All Vehicles' },
+            ...vehicles.map((vehicle) => ({
+              value: vehicle.id,
+              label: vehicle.vehicleNo,
+              hint: vehicle.makeModel,
+            })),
+          ]}
+        />
+      </div>
 
       <select
         name="jobType"

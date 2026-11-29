@@ -67,7 +67,7 @@ export type VehicleWithRelations = Vehicle & {
     id: string
     entryDate: Date
     vehicleId: string
-    station: string
+    driver?: { id: string; fullName: string } | null
     fuelType: string
     litres: number
     ratePerLitre: number

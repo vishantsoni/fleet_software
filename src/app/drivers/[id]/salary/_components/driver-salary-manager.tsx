@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { listBankAccountsAction } from '@/server/actions/finance'
 import { useToast } from '@/components/ui/toast'
 
 interface SalaryPayment {
@@ -39,6 +41,8 @@ interface Advance {
   id: string
   amount: number
   advanceDate: string
+  bankAccountId?: string | null
+  bankAccount?: { id: string; bankName: string; accountNumber: string } | null
   notes: string | null
 }
 
@@ -87,6 +91,9 @@ export function DriverSalaryManager({ driverId, driverName, baseSalary }: Driver
   const [expenseAmount, setExpenseAmount] = useState('')
   const [expenseNotes, setExpenseNotes] = useState('')
   const [summary, setSummary] = useState<SalarySummary | null>(null)
+  const [editingAdvance, setEditingAdvance] = useState<Advance | null>(null)
+  const [bankAccounts, setBankAccounts] = useState<{ id: string; bankName: string; accountNumber: string; isActive: boolean }[]>([])
+  const [advanceBankAccountId, setAdvanceBankAccountId] = useState('')
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
@@ -110,6 +117,14 @@ export function DriverSalaryManager({ driverId, driverName, baseSalary }: Driver
   useEffect(() => {
     loadSummary()
   }, [loadSummary])
+
+  useEffect(() => {
+    listBankAccountsAction(true)
+      .then((accounts) => setBankAccounts(accounts))
+      .catch(() => {
+        // Silently fail - bank list will be empty
+      })
+  }, [])
 
   const submitAction = async (payload: Record<string, unknown>, successTitle: string) => {
     setSubmitting(true)
@@ -139,13 +154,54 @@ export function DriverSalaryManager({ driverId, driverName, baseSalary }: Driver
   const addAdvance = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const saved = await submitAction(
-      { action: 'add-advance', amount: Number(amount), advanceDate, notes: notes.trim() || null },
-      'Advance recorded'
+      editingAdvance
+        ? {
+            action: 'update-advance',
+            advanceId: editingAdvance.id,
+            amount: Number(amount),
+            advanceDate,
+            bankAccountId: advanceBankAccountId || null,
+            notes: notes.trim() || null,
+          }
+        : {
+            action: 'add-advance',
+            amount: Number(amount),
+            advanceDate,
+            bankAccountId: advanceBankAccountId || null,
+            notes: notes.trim() || null,
+          },
+      editingAdvance ? 'Advance updated' : 'Advance recorded'
     )
     if (saved) {
       setAmount('')
       setNotes('')
+      setAdvanceBankAccountId('')
+      setEditingAdvance(null)
     }
+  }
+
+  const startEditAdvance = (advance: Advance) => {
+    setEditingAdvance(advance)
+    setAmount(String(advance.amount))
+    setAdvanceDate(advance.advanceDate.slice(0, 10))
+    setAdvanceBankAccountId(advance.bankAccountId || '')
+    setNotes(advance.notes || '')
+  }
+
+  const cancelEditAdvance = () => {
+    setEditingAdvance(null)
+    setAmount('')
+    setNotes('')
+    setAdvanceBankAccountId('')
+  }
+
+  const deleteAdvance = async (advance: Advance) => {
+    if (!confirm('Are you sure you want to delete this advance?')) return
+    await submitAction(
+      { action: 'delete-advance', advanceId: advance.id },
+      'Advance deleted'
+    )
+    if (editingAdvance?.id === advance.id) cancelEditAdvance()
   }
 
   const settleSalary = async () => {
@@ -293,7 +349,9 @@ export function DriverSalaryManager({ driverId, driverName, baseSalary }: Driver
                     <tr className="border-b text-left">
                       <th className="p-2 font-medium">Date</th>
                       <th className="p-2 font-medium">Reason / Note</th>
+                      <th className="p-2 font-medium">Bank</th>
                       <th className="p-2 text-right font-medium">Amount</th>
+                      <th className="p-2 text-right font-medium">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -301,7 +359,35 @@ export function DriverSalaryManager({ driverId, driverName, baseSalary }: Driver
                       <tr key={advance.id} className="border-b last:border-0">
                         <td className="p-2">{formatDate(advance.advanceDate)}</td>
                         <td className="p-2">{advance.notes || '—'}</td>
+                        <td className="p-2">
+                          {advance.bankAccount
+                            ? `${advance.bankAccount.bankName} - ${advance.bankAccount.accountNumber}`
+                            : '—'}
+                        </td>
                         <td className="p-2 text-right">{money(advance.amount)}</td>
+                        <td className="p-2">
+                          <div className="flex items-center justify-end gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => startEditAdvance(advance)}
+                              disabled={submitting || !!summary?.salaryPayment}
+                            >
+                              Edit
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="text-red-600 hover:text-red-600"
+                              onClick={() => void deleteAdvance(advance)}
+                              disabled={submitting || !!summary?.salaryPayment}
+                            >
+                              Delete
+                            </Button>
+                          </div>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -314,7 +400,7 @@ export function DriverSalaryManager({ driverId, driverName, baseSalary }: Driver
         </Card>
 
         <Card>
-          <CardHeader><CardTitle>Record an advance</CardTitle></CardHeader>
+          <CardHeader><CardTitle>{editingAdvance ? 'Edit advance' : 'Record an advance'}</CardTitle></CardHeader>
           <CardContent>
             <form className="space-y-4" onSubmit={addAdvance}>
               <div className="space-y-2">
@@ -343,6 +429,26 @@ export function DriverSalaryManager({ driverId, driverName, baseSalary }: Driver
                 />
               </div>
               <div className="space-y-2">
+                <Label htmlFor="advanceBankAccountId">Bank Account</Label>
+                <Select
+                  value={advanceBankAccountId || 'none'}
+                  onValueChange={(value) => setAdvanceBankAccountId(value === 'none' ? '' : value)}
+                  disabled={submitting || !!summary?.salaryPayment}
+                >
+                  <SelectTrigger id="advanceBankAccountId">
+                    <SelectValue placeholder="Select bank account" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Not selected</SelectItem>
+                    {bankAccounts.map((account) => (
+                      <SelectItem key={account.id} value={account.id}>
+                        {account.bankName} - {account.accountNumber}{account.isActive ? '' : ' (Inactive)'}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
                 <Label htmlFor="advanceNotes">Note (optional)</Label>
                 <Input
                   id="advanceNotes"
@@ -353,9 +459,21 @@ export function DriverSalaryManager({ driverId, driverName, baseSalary }: Driver
                   disabled={submitting || !!summary?.salaryPayment}
                 />
               </div>
-              <Button type="submit" className="w-full" disabled={submitting || !!summary?.salaryPayment || loading}>
-                {submitting ? 'Saving...' : 'Add advance'}
-              </Button>
+              <div className="flex gap-2">
+                <Button type="submit" className="w-full" disabled={submitting || !!summary?.salaryPayment || loading}>
+                  {submitting ? 'Saving...' : editingAdvance ? 'Update advance' : 'Add advance'}
+                </Button>
+                {editingAdvance && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={cancelEditAdvance}
+                    disabled={submitting}
+                  >
+                    Cancel
+                  </Button>
+                )}
+              </div>
             </form>
           </CardContent>
         </Card>

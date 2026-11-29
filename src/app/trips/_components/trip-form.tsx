@@ -15,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { SearchableSelect } from '@/components/ui/searchable-select'
 import {
   Dialog,
   DialogContent,
@@ -233,24 +234,22 @@ export function TripForm({ trip, onClose, onSuccess }: TripFormProps) {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label htmlFor="vehicleId">Vehicle ID</Label>
-          <Select
+          <SearchableSelect
+            id="vehicleId"
             value={watch('vehicleId')}
-            onValueChange={(value) => {
+            onChange={(value) => {
               setValue('vehicleId', value, { shouldValidate: true })
             }}
+            placeholder="Select vehicle"
+            searchPlaceholder="Search vehicle..."
+            emptyMessage="No vehicles found"
             disabled={loading}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Select vehicle" />
-            </SelectTrigger>
-            <SelectContent>
-              {vehicles.map((vehicle) => (
-                <SelectItem key={vehicle.id} value={vehicle.id}>
-                  {vehicle.vehicleNo} - {vehicle.makeModel}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            options={vehicles.map((vehicle) => ({
+              value: vehicle.id,
+              label: vehicle.vehicleNo,
+              hint: vehicle.makeModel,
+            }))}
+          />
           {errors.vehicleId && (
             <p className="text-sm text-destructive">{errors.vehicleId.message as string}</p>
           )}
@@ -258,24 +257,22 @@ export function TripForm({ trip, onClose, onSuccess }: TripFormProps) {
 
         <div className="space-y-2">
           <Label htmlFor="driverId">Driver ID</Label>
-          <Select
+          <SearchableSelect
+            id="driverId"
             value={watch('driverId')}
-            onValueChange={(value) => {
+            onChange={(value) => {
               setValue('driverId', value, { shouldValidate: true })
             }}
+            placeholder="Select driver"
+            searchPlaceholder="Search driver..."
+            emptyMessage="No drivers found"
             disabled={loading}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Select driver" />
-            </SelectTrigger>
-            <SelectContent>
-              {drivers.map((driver) => (
-                <SelectItem key={driver.id} value={driver.id}>
-                  {driver.fullName} ({driver.licenseNumber})
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            options={drivers.map((driver) => ({
+              value: driver.id,
+              label: driver.fullName,
+              hint: driver.licenseNumber,
+            }))}
+          />
           {errors.driverId && (
             <p className="text-sm text-destructive">{errors.driverId.message as string}</p>
           )}

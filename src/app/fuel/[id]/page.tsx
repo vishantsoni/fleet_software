@@ -40,8 +40,14 @@ async function FuelDetailContent({ params }: FuelDetailPageProps) {
           </p>
         </div>
         <div className="rounded-lg border bg-card p-4">
-          <h3 className="text-sm font-medium text-muted-foreground">Station</h3>
-          <p className="text-lg font-semibold">{entry.station}</p>
+          <h3 className="text-sm font-medium text-muted-foreground">Driver</h3>
+          <p className="text-lg font-semibold">{entry.driver?.fullName || '-'}</p>
+        </div>
+        <div className="rounded-lg border bg-card p-4">
+          <h3 className="text-sm font-medium text-muted-foreground">Bank Account</h3>
+          <p className="text-lg font-semibold">
+            {entry.bankAccount ? `${entry.bankAccount.bankName} - ${entry.bankAccount.accountNumber}` : '-'}
+          </p>
         </div>
         <div className="rounded-lg border bg-card p-4">
           <h3 className="text-sm font-medium text-muted-foreground">Fuel Type</h3>

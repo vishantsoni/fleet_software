@@ -92,6 +92,7 @@ const [isActive, setIsActive] = useState(true)
           <CardHeader><CardTitle>{editing ? 'Edit Staff' : 'New Staff'}</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2"><Label>Name</Label><Input value={name} onChange={(e) => setName(e.target.value)} /></div>
+            <div className="space-y-2"><Label>Email</Label><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="staff@example.com" /></div>
             <div className="space-y-2"><Label>Base Salary</Label><Input type="number" value={baseSalary} onChange={(e) => setBaseSalary(e.target.value)} /></div>
             <div className="space-y-2">
               <Label>{editing ? 'New password (optional)' : 'Password'}</Label>

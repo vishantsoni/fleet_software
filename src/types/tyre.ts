@@ -4,6 +4,8 @@ export interface Tyre {
   axlePosition: string
   brand: string
   size: string
+  vendorName?: string | null
+  bankAccountId?: string | null
   purchaseDate: Date
   purchaseCost: number
   billUrl?: string | null
@@ -18,6 +20,11 @@ export interface Tyre {
     vehicleNo: string
     makeModel: string
   }
+  bankAccount?: {
+    id: string
+    bankName: string
+    accountNumber: string
+  } | null
 }
 
 export interface CreateTyreInput {
@@ -25,6 +32,8 @@ export interface CreateTyreInput {
   axlePosition: string
   brand: string
   size: string
+  vendorName?: string | null
+  bankAccountId?: string | null
   purchaseDate: Date
   purchaseCost: number
   billUrl?: string | null

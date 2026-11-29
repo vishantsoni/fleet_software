@@ -23,13 +23,14 @@ import {
   getSortedRowModel,
   SortingState,
 } from '@tanstack/react-table'
-import { ArrowUpDown, Pencil, Trash2, Edit3 } from 'lucide-react'
+import { ArrowUpDown, Trash2, Edit3 } from 'lucide-react'
 
 type FuelEntry = {
   id: string
   entryDate: string | Date
   vehicle: { id: string; vehicleNo: string; makeModel: string } | null
-  station: string
+  driver?: { id: string; fullName: string } | null
+  bankAccount?: { id: string; bankName: string; accountNumber: string } | null
   fuelType: string
   litres: number
   ratePerLitre: number
@@ -73,13 +74,30 @@ export function FuelTable({ data }: FuelTableProps) {
       },
     },
     {
-      accessorKey: 'station',
+      accessorKey: 'driver',
       header: ({ column }) => (
         <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}>
-          Station
+          Driver
           <ArrowUpDown className="ml-2 h-4 w-4" />
         </Button>
       ),
+      cell: ({ row }) => {
+        const driver = row.getValue('driver') as FuelEntry['driver']
+        return driver ? driver.fullName : '-'
+      },
+    },
+    {
+      accessorKey: 'bankAccount',
+      header: ({ column }) => (
+        <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}>
+          Bank
+          <ArrowUpDown className="ml-2 h-4 w-4" />
+        </Button>
+      ),
+      cell: ({ row }) => {
+        const bank = row.getValue('bankAccount') as FuelEntry['bankAccount']
+        return bank ? `${bank.bankName} - ${bank.accountNumber}` : '-'
+      },
     },
     {
       accessorKey: 'fuelType',
@@ -172,20 +190,23 @@ export function FuelTable({ data }: FuelTableProps) {
     },
     {
       id: 'actions',
+      header: 'Actions',
       cell: ({ row }) => {
         const entry = row.original
         return (
           <div className="flex items-center gap-2">
             <Button
-              variant="ghost"
-              size="icon"
+              variant="outline"
+              size="sm"
               onClick={() => router.push(`/fuel/${entry.id}/edit`)}
             >
-              <Edit3 className="h-4 w-4" />
+              <Edit3 className="h-4 w-4 mr-2" />
+              Edit
             </Button>
             <Button
-              variant="ghost"
-              size="icon"
+              variant="outline"
+              size="sm"
+              className="text-red-600 hover:text-red-600"
               onClick={async () => {
                 if (confirm('Are you sure you want to delete this fuel entry?')) {
                   setDeletingId(entry.id)
@@ -196,7 +217,8 @@ export function FuelTable({ data }: FuelTableProps) {
               }}
               disabled={deletingId === entry.id}
             >
-              <Trash2 className="h-4 w-4 text-red-600" />
+              <Trash2 className="h-4 w-4 mr-2" />
+              Delete
             </Button>
           </div>
         )
@@ -284,7 +306,11 @@ export function FuelTable({ data }: FuelTableProps) {
               </div>
               <div className="grid grid-cols-2 gap-2 text-sm">
                 <div>
-                  <span className="text-muted-foreground">Station:</span> {entry.station}
+                  <span className="text-muted-foreground">Driver:</span> {entry.driver?.fullName || '-'}
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Bank:</span>{' '}
+                  {entry.bankAccount ? `${entry.bankAccount.bankName} - ${entry.bankAccount.accountNumber}` : '-'}
                 </div>
                 <div>
                   <span className="text-muted-foreground">Litres:</span> {formatNumber(entry.litres, 2)}

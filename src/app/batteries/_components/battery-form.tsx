@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { DatePicker } from '@/components/ui/date-picker'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { SearchableSelect } from '@/components/ui/searchable-select'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { listVehiclesAction } from '@/server/actions/vehicles'
 import { useToast } from '@/components/ui/toast'
@@ -70,10 +70,19 @@ export function BatteryForm({ battery, onClose, onSuccess }: BatteryFormProps) {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>Vehicle *</Label>
-              <Select value={formData.vehicleId} onValueChange={(v) => handleChange('vehicleId', v)} disabled={loading}>
-                <SelectTrigger><SelectValue placeholder="Select vehicle" /></SelectTrigger>
-                <SelectContent>{vehicles.map((v) => (<SelectItem key={v.id} value={v.id}>{v.vehicleNo} - {v.makeModel}</SelectItem>))}</SelectContent>
-              </Select>
+              <SearchableSelect
+                value={formData.vehicleId}
+                onChange={(v) => handleChange('vehicleId', v)}
+                placeholder="Select vehicle"
+                searchPlaceholder="Search vehicle..."
+                emptyMessage="No vehicles found"
+                disabled={loading}
+                options={vehicles.map((v) => ({
+                  value: v.id,
+                  label: v.vehicleNo,
+                  hint: v.makeModel,
+                }))}
+              />
             </div>
             <div className="space-y-2">
               <Label>Brand *</Label>

@@ -29,9 +29,9 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: 'Tyre not found' }, { status: 404 })
     }
 
-    const { removeTyre: _, scrapTyre: __, getTyre: ___, fitTyre, listTyres: ____ } = await import('@/server/actions/tyres')
-    
-    const updated = await fitTyre({ ...body, id })
+    const { updateTyre } = await import('@/server/actions/tyres')
+
+    const updated = await updateTyre(id, body)
     return NextResponse.json(updated)
   } catch (error) {
     console.error('Failed to update tyre:', error)
@@ -45,14 +45,17 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
 export async function DELETE(request: NextRequest, { params }: RouteParams) {
   try {
     const { id } = await params
-    const { scrapTyre } = await import('@/server/actions/tyres')
-    
-    await scrapTyre(id)
+    const { deleteTyre } = await import('@/server/actions/tyres')
+
+    await deleteTyre(id)
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('Failed to delete tyre:', error)
     if (error instanceof Error && error.message === 'Tyre not found') {
       return NextResponse.json({ error: 'Tyre not found' }, { status: 404 })
+    }
+    if (error instanceof Error) {
+      return NextResponse.json({ error: error.message }, { status: 400 })
     }
     return NextResponse.json({ error: 'Failed to delete tyre' }, { status: 500 })
   }

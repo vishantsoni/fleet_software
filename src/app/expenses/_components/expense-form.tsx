@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { SearchableSelect } from '@/components/ui/searchable-select'
 import { useToast } from '@/components/ui/toast'
 import { createExpenseAction } from '@/server/actions/finance'
 
@@ -81,23 +82,33 @@ export function ExpenseForm({ bankAccounts, vehicles, drivers }: ExpenseFormProp
         </div>
         <div className="space-y-2">
           <Label htmlFor="vehicleId">Vehicle</Label>
-          <Select value={vehicleId} onValueChange={setVehicleId}>
-            <SelectTrigger id="vehicleId"><SelectValue placeholder="Select vehicle" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">Not selected</SelectItem>
-              {vehicles.map((vehicle) => <SelectItem key={vehicle.id} value={vehicle.id}>{vehicle.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <SearchableSelect
+            id="vehicleId"
+            value={vehicleId}
+            onChange={setVehicleId}
+            placeholder="Select vehicle"
+            searchPlaceholder="Search vehicle..."
+            emptyMessage="No vehicles found"
+            options={[
+              { value: 'none', label: 'Not selected' },
+              ...vehicles.map((vehicle) => ({ value: vehicle.id, label: vehicle.label })),
+            ]}
+          />
         </div>
         <div className="space-y-2">
           <Label htmlFor="driverId">Driver</Label>
-          <Select value={driverId} onValueChange={setDriverId}>
-            <SelectTrigger id="driverId"><SelectValue placeholder="Select driver" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">Not selected</SelectItem>
-              {drivers.map((driver) => <SelectItem key={driver.id} value={driver.id}>{driver.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <SearchableSelect
+            id="driverId"
+            value={driverId}
+            onChange={setDriverId}
+            placeholder="Select driver"
+            searchPlaceholder="Search driver..."
+            emptyMessage="No drivers found"
+            options={[
+              { value: 'none', label: 'Not selected' },
+              ...drivers.map((driver) => ({ value: driver.id, label: driver.label })),
+            ]}
+          />
         </div>
         <div className="space-y-2">
           <Label htmlFor="description">Description</Label>

@@ -8,6 +8,7 @@ import { z } from 'zod'
 const AdvanceSchema = z.object({
   amount: z.coerce.number().positive().multipleOf(0.01),
   advanceDate: z.coerce.date(),
+  bankAccountId: z.string().optional().nullable(),
   notes: z.string().trim().max(500).optional().nullable(),
 })
 
@@ -90,6 +91,9 @@ export async function getDriverSalarySummary(driverId: string, monthValue: strin
     prisma.driverAdvance.findMany({
       where: { driverId, advanceDate: { gte: period.start, lt: period.end } },
       orderBy: { advanceDate: 'desc' },
+      include: {
+        bankAccount: { select: { id: true, bankName: true, accountNumber: true } },
+      },
     }),
     prisma.driverAttendance.findMany({
       where: { driverId, attendanceDate: { gte: period.start, lt: period.end } },
@@ -194,6 +198,59 @@ export async function addDriverAdvance(driverId: string, input: unknown, monthVa
       data: { driverId, ...data },
     })
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
+  revalidatePath(`/drivers/${driverId}`)
+  revalidatePath(`/drivers/${driverId}/salary`)
+}
+
+export async function updateDriverAdvance(
+  driverId: string,
+  advanceId: string,
+  input: unknown,
+  monthValue: string
+) {
+  const period = parseSalaryMonth(monthValue)
+  const data = AdvanceSchema.parse(input)
+  if (data.advanceDate < period.start || data.advanceDate >= period.end) {
+    throw new Error('Advance date must be in the selected salary month.')
+  }
+  if (data.advanceDate > new Date()) {
+    throw new Error('Advance date cannot be in the future.')
+  }
+
+  await prisma.$transaction(async (transaction) => {
+    await ensureSalaryMonthEditable(transaction, driverId, period)
+
+    const existing = await transaction.driverAdvance.findFirst({
+      where: { id: advanceId, driverId },
+      select: { id: true },
+    })
+    if (!existing) throw new Error('Advance not found.')
+
+    await transaction.driverAdvance.update({
+      where: { id: advanceId },
+      data,
+    })
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
+
+  revalidatePath(`/drivers/${driverId}`)
+  revalidatePath(`/drivers/${driverId}/salary`)
+}
+
+export async function deleteDriverAdvance(driverId: string, advanceId: string, monthValue: string) {
+  const period = parseSalaryMonth(monthValue)
+
+  await prisma.$transaction(async (transaction) => {
+    await ensureSalaryMonthEditable(transaction, driverId, period)
+
+    const existing = await transaction.driverAdvance.findFirst({
+      where: { id: advanceId, driverId },
+      select: { id: true },
+    })
+    if (!existing) throw new Error('Advance not found.')
+
+    await transaction.driverAdvance.delete({ where: { id: advanceId } })
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
+
   revalidatePath(`/drivers/${driverId}`)
   revalidatePath(`/drivers/${driverId}/salary`)
 }

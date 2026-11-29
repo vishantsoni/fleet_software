@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { listMaintenanceJobsAction } from '@/server/actions/maintenance'
 import { listVehiclesAction } from '@/server/actions/vehicles'
 import { Button } from '@/components/ui/button'
+import { ExportExcelButton } from '@/components/export-excel-button'
 import { MaintenanceTable } from './_components/maintenance-table'
 import { MaintenanceFilterForm } from './_components/maintenance-filter-form'
 import { WorkshopCreateDialog } from './_components/workshop-create-dialog'
@@ -54,6 +55,7 @@ async function MaintenanceJobsList({ searchParams }: MaintenancePageProps) {
 }
 
 export default async function MaintenancePage({ searchParams }: MaintenancePageProps) {
+  const params = await searchParams
   const vehiclesResult = await listVehiclesAction(1, 1000, '', '', 'ACTIVE')
 
   const vehicles: VehicleOption[] = vehiclesResult.success && 'vehicles' in vehiclesResult
@@ -63,6 +65,16 @@ export default async function MaintenancePage({ searchParams }: MaintenancePageP
         makeModel: vehicle.makeModel,
       }))
     : []
+
+  const exportParams = new URLSearchParams()
+  if (params.vehicleId) exportParams.set('vehicleId', params.vehicleId)
+  if (params.jobType) exportParams.set('jobType', params.jobType)
+  if (params.dateFrom) exportParams.set('dateFrom', params.dateFrom)
+  if (params.dateTo) exportParams.set('dateTo', params.dateTo)
+  const exportQuery = exportParams.toString()
+  const exportHref = exportQuery
+    ? `/api/exports/maintenance?${exportQuery}`
+    : '/api/exports/maintenance'
 
   return (
     <div className="space-y-6">
@@ -74,6 +86,7 @@ export default async function MaintenancePage({ searchParams }: MaintenancePageP
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <ExportExcelButton href={exportHref} filename="maintenance.xlsx" />
           <WorkshopCreateDialog />
           <Button asChild>
             <Link href="/maintenance/new">New Job</Link>

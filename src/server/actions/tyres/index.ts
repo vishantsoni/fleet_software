@@ -1,5 +1,6 @@
 'use server'
 
+import { z } from 'zod'
 import prisma from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { CreateTyreSchema, UpdateTyreSchema } from '@/server/utils/validators'
@@ -8,6 +9,23 @@ export async function fitTyre(input: z.infer<typeof CreateTyreSchema>) {
   const validated = CreateTyreSchema.parse(input)
 
   const tyre = await prisma.tyre.create({
+    data: validated,
+    include: {
+      vehicle: true,
+    },
+  })
+
+  revalidatePath('/tyres')
+  revalidatePath('/dashboard')
+
+  return tyre
+}
+
+export async function updateTyre(id: string, input: z.infer<typeof UpdateTyreSchema>) {
+  const validated = UpdateTyreSchema.parse(input)
+
+  const tyre = await prisma.tyre.update({
+    where: { id },
     data: validated,
     include: {
       vehicle: true,
@@ -69,6 +87,20 @@ export async function scrapTyre(id: string) {
   return tyre
 }
 
+export async function deleteTyre(id: string) {
+  const existing = await prisma.tyre.findUnique({ where: { id } })
+  if (!existing) {
+    throw new Error('Tyre not found')
+  }
+
+  await prisma.tyre.delete({ where: { id } })
+
+  revalidatePath('/tyres')
+  revalidatePath('/dashboard')
+
+  return { success: true }
+}
+
 export async function listTyres(filters: {
   page?: number
   limit?: number
@@ -92,6 +124,7 @@ export async function listTyres(filters: {
       orderBy: { purchaseDate: 'desc' },
       include: {
         vehicle: true,
+        bankAccount: { select: { id: true, bankName: true, accountNumber: true } },
       },
     }),
     prisma.tyre.count({ where }),

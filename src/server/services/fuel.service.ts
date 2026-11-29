@@ -187,7 +187,8 @@ export class FuelService {
   static async create(input: {
     entryDate: Date
     vehicleId: string
-    station: string
+    driverId?: string | null
+    bankAccountId?: string | null
     fuelType: 'DIESEL' | 'PETROL' | 'CNG' | 'ELECTRIC'
     litres: number
     ratePerLitre: number
@@ -201,7 +202,8 @@ export class FuelService {
         data: {
           entryDate: input.entryDate,
           vehicleId: input.vehicleId,
-          station: input.station,
+          driverId: input.driverId ?? null,
+          bankAccountId: input.bankAccountId ?? null,
           fuelType: input.fuelType,
           litres: new Decimal(input.litres),
           ratePerLitre: new Decimal(input.ratePerLitre),
@@ -223,7 +225,8 @@ export class FuelService {
   static async update(id: string, input: Partial<{
     entryDate: Date
     vehicleId: string
-    station: string
+    driverId: string | null
+    bankAccountId: string | null
     fuelType: 'DIESEL' | 'PETROL' | 'CNG' | 'ELECTRIC'
     litres: number
     ratePerLitre: number
@@ -244,7 +247,8 @@ export class FuelService {
         data: {
           ...(input.entryDate && { entryDate: input.entryDate }),
           ...(input.vehicleId && { vehicleId: input.vehicleId }),
-          ...(input.station && { station: input.station }),
+          ...(input.driverId !== undefined && { driverId: input.driverId }),
+          ...(input.bankAccountId !== undefined && { bankAccountId: input.bankAccountId }),
           ...(input.fuelType && { fuelType: input.fuelType }),
           ...(input.litres !== undefined && { litres: new Decimal(input.litres) }),
           ...(input.ratePerLitre !== undefined && { ratePerLitre: new Decimal(input.ratePerLitre) }),
@@ -281,6 +285,8 @@ export class FuelService {
       where: { id },
       include: {
         vehicle: { select: { id: true, vehicleNo: true, makeModel: true } },
+        driver: { select: { id: true, fullName: true } },
+        bankAccount: { select: { id: true, bankName: true, accountNumber: true } },
         createdBy: { select: { id: true, name: true, email: true } },
       },
     })
@@ -299,6 +305,8 @@ export class FuelService {
         orderBy: { entryDate: 'desc' },
         include: {
           vehicle: { select: { id: true, vehicleNo: true, makeModel: true } },
+          driver: { select: { id: true, fullName: true } },
+          bankAccount: { select: { id: true, bankName: true, accountNumber: true } },
         },
       }),
       prisma.fuelEntry.count(),
@@ -353,6 +361,8 @@ export class FuelService {
         orderBy: { entryDate: 'desc' },
         include: {
           vehicle: { select: { id: true, vehicleNo: true, makeModel: true } },
+          driver: { select: { id: true, fullName: true } },
+          bankAccount: { select: { id: true, bankName: true, accountNumber: true } },
         },
       }),
       prisma.fuelEntry.count({ where }),
@@ -373,7 +383,8 @@ export class FuelService {
     id: string
     entryDate: Date
     vehicleId: string
-    station: string
+    driverId: string | null
+    bankAccountId: string | null
     fuelType: string
     litres: Decimal
     ratePerLitre: Decimal
@@ -385,6 +396,8 @@ export class FuelService {
     createdAt: Date
     updatedAt: Date
     vehicle?: { id: string; vehicleNo: string; makeModel: string }
+    driver?: { id: string; fullName: string } | null
+    bankAccount?: { id: string; bankName: string; accountNumber: string } | null
     createdBy?: { id: string; name: string | null; email: string } | null
     },
     metrics?: { kmSinceLastFill: number; fuelEconomy: number | undefined }
@@ -393,7 +406,8 @@ export class FuelService {
       id: entry.id,
       entryDate: entry.entryDate,
       vehicleId: entry.vehicleId,
-      station: entry.station,
+      driverId: entry.driverId ?? undefined,
+      bankAccountId: entry.bankAccountId ?? undefined,
       fuelType: entry.fuelType as 'DIESEL' | 'PETROL' | 'CNG' | 'ELECTRIC',
       litres: Number(entry.litres),
       ratePerLitre: Number(entry.ratePerLitre),
@@ -409,6 +423,8 @@ export class FuelService {
       createdAt: entry.createdAt,
       updatedAt: entry.updatedAt,
       vehicle: entry.vehicle,
+      driver: entry.driver ?? undefined,
+      bankAccount: entry.bankAccount ?? undefined,
       createdBy: entry.createdBy ?? undefined,
     }
   }
@@ -418,7 +434,8 @@ interface FuelEntry {
   id: string
   entryDate: Date
   vehicleId: string
-  station: string
+  driverId?: string
+  bankAccountId?: string
   fuelType: 'DIESEL' | 'PETROL' | 'CNG' | 'ELECTRIC'
   litres: number
   ratePerLitre: number
@@ -430,5 +447,7 @@ interface FuelEntry {
   createdAt: Date
   updatedAt: Date
   vehicle?: { id: string; vehicleNo: string; makeModel: string }
+  driver?: { id: string; fullName: string }
+  bankAccount?: { id: string; bankName: string; accountNumber: string }
   createdBy?: { id: string; name: string | null; email: string }
 }

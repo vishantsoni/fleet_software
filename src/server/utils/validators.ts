@@ -109,7 +109,8 @@ export const FuelEntrySchema = z.object({
     .date()
     .refine(isNotInFuture, { message: 'Entry date cannot be in the future' }),
   vehicleId: z.string(),
-  station: z.string().min(1).max(200),
+  driverId: z.string().optional().nullable(),
+  bankAccountId: z.string().optional().nullable(),
   fuelType: z.enum(['DIESEL', 'PETROL', 'CNG', 'ELECTRIC']),
   litres: z.number().positive().multipleOf(0.01),
   ratePerLitre: z.number().positive().multipleOf(0.01),
@@ -144,6 +145,8 @@ export const TyreSchema = z.object({
   axlePosition: z.string().min(1).max(50),
   brand: z.string().min(1).max(100),
   size: z.string().min(1).max(50),
+  vendorName: z.string().trim().max(150).optional().nullable(),
+  bankAccountId: z.string().optional().nullable(),
   purchaseDate: z.coerce
     .date()
     .refine(isNotInFuture, { message: 'Purchase date cannot be in the future' }),

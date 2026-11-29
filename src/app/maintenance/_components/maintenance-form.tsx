@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { createMaintenanceJobAction } from '@/server/actions/maintenance'
+import { createMaintenanceJobAction, updateMaintenanceJobAction } from '@/server/actions/maintenance'
 import { CreateMaintenanceJobSchema } from '@/server/utils/validators'
 import { calculateTotalCost } from '@/server/utils/calculations'
 import { formatCurrency } from '@/server/utils/formatters'
@@ -17,6 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { SearchableSelect } from '@/components/ui/searchable-select'
 import { useToast } from '@/components/ui/toast'
 
 interface VehicleOption {
@@ -33,6 +34,17 @@ interface WorkshopOption {
 interface MaintenanceFormProps {
   vehicles: VehicleOption[]
   workshops: WorkshopOption[]
+  job?: {
+    id: string
+    jobDate: string | Date
+    vehicleId: string
+    odometerAtService: number
+    jobType: 'PREVENTATIVE' | 'BREAKDOWN'
+    workshopId?: string | null
+    partsCost: number
+    labourCost: number
+    description?: string | null
+  }
   onSuccess?: () => void
 }
 
@@ -58,12 +70,25 @@ const initialFormState: MaintenanceFormState = {
   description: '',
 }
 
-export function MaintenanceForm({ vehicles, workshops, onSuccess }: MaintenanceFormProps) {
+export function MaintenanceForm({ vehicles, workshops, job, onSuccess }: MaintenanceFormProps) {
   const router = useRouter()
   const { toast } = useToast()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [formData, setFormData] = useState<MaintenanceFormState>(initialFormState)
+  const [formData, setFormData] = useState<MaintenanceFormState>(() =>
+    job
+      ? {
+          jobDate: new Date(job.jobDate).toISOString().split('T')[0],
+          vehicleId: job.vehicleId,
+          odometerAtService: job.odometerAtService,
+          jobType: job.jobType,
+          workshopId: job.workshopId || '',
+          partsCost: job.partsCost,
+          labourCost: job.labourCost,
+          description: job.description || '',
+        }
+      : initialFormState
+  )
 
   const totalCost = calculateTotalCost(formData.partsCost, formData.labourCost)
   const selectedVehicle = vehicles.find((vehicle) => vehicle.id === formData.vehicleId)
@@ -101,14 +126,16 @@ export function MaintenanceForm({ vehicles, workshops, onSuccess }: MaintenanceF
 
     setIsSubmitting(true)
     try {
-      const result = await createMaintenanceJobAction(payload)
+      const result = job
+        ? await updateMaintenanceJobAction(job.id, payload)
+        : await createMaintenanceJobAction(payload)
 
       if (result.success) {
         toast({
-          title: 'Maintenance job created',
+          title: job ? 'Maintenance job updated' : 'Maintenance job created',
           description: `Job for ${
             selectedVehicle?.vehicleNo || 'vehicle'
-          } recorded with total cost ${formatCurrency(totalCost)}.`,
+          } ${job ? 'updated' : 'recorded'} with total cost ${formatCurrency(totalCost)}.`,
         })
         onSuccess?.()
         router.push('/maintenance')
@@ -136,21 +163,19 @@ export function MaintenanceForm({ vehicles, workshops, onSuccess }: MaintenanceF
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="vehicleId">Vehicle</Label>
-          <Select
+          <SearchableSelect
+            id="vehicleId"
             value={formData.vehicleId}
-            onValueChange={(value) => setFormData({ ...formData, vehicleId: value })}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Select vehicle" />
-            </SelectTrigger>
-            <SelectContent>
-              {vehicles.map((vehicle) => (
-                <SelectItem key={vehicle.id} value={vehicle.id}>
-                  {vehicle.vehicleNo} - {vehicle.makeModel}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            onChange={(value) => setFormData({ ...formData, vehicleId: value })}
+            placeholder="Select vehicle"
+            searchPlaceholder="Search vehicle..."
+            emptyMessage="No vehicles found"
+            options={vehicles.map((vehicle) => ({
+              value: vehicle.id,
+              label: vehicle.vehicleNo,
+              hint: vehicle.makeModel,
+            }))}
+          />
           {errors.vehicleId && <p className="text-sm text-red-600">{errors.vehicleId}</p>}
         </div>
 
@@ -283,7 +308,7 @@ export function MaintenanceForm({ vehicles, workshops, onSuccess }: MaintenanceF
           Cancel
         </Button>
         <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? 'Saving...' : 'Create Job'}
+          {isSubmitting ? 'Saving...' : job ? 'Update Job' : 'Create Job'}
         </Button>
       </div>
     </form>

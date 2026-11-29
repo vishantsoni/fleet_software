@@ -24,7 +24,7 @@ import {
   SortingState,
   useReactTable,
 } from '@tanstack/react-table'
-import { ArrowUpDown, Trash2 } from 'lucide-react'
+import { ArrowUpDown, Trash2, Edit3 } from 'lucide-react'
 
 export interface MaintenanceJobRow {
   id: string
@@ -136,27 +136,39 @@ export function MaintenanceTable({ data, total = 0, page = 1 }: MaintenanceTable
       cell: ({ row }) => {
         const job = row.original
         return (
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={async () => {
-              if (
-                confirm('Are you sure you want to delete this maintenance job?')
-              ) {
-                setDeletingId(job.id)
-                const result = await deleteMaintenanceJobAction(job.id)
-                setDeletingId(null)
-                if (result.success) {
-                  router.refresh()
-                } else {
-                  alert(result.error || 'Failed to delete maintenance job')
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => router.push(`/maintenance/${job.id}/edit`)}
+            >
+              <Edit3 className="h-4 w-4 mr-2" />
+              Edit
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="text-red-600 hover:text-red-600"
+              onClick={async () => {
+                if (
+                  confirm('Are you sure you want to delete this maintenance job?')
+                ) {
+                  setDeletingId(job.id)
+                  const result = await deleteMaintenanceJobAction(job.id)
+                  setDeletingId(null)
+                  if (result.success) {
+                    router.refresh()
+                  } else {
+                    alert(result.error || 'Failed to delete maintenance job')
+                  }
                 }
-              }
-            }}
-            disabled={deletingId === job.id}
-          >
-            <Trash2 className="h-4 w-4 text-red-600" />
-          </Button>
+              }}
+              disabled={deletingId === job.id}
+            >
+              <Trash2 className="h-4 w-4 mr-2" />
+              Delete
+            </Button>
+          </div>
         )
       },
     },
@@ -257,6 +269,15 @@ export function MaintenanceTable({ data, total = 0, page = 1 }: MaintenanceTable
                 )}
               </div>
               <div className="flex items-center gap-2 pt-2 border-t">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="flex-1"
+                  onClick={() => router.push(`/maintenance/${job.id}/edit`)}
+                >
+                  <Edit3 className="h-4 w-4 mr-2" />
+                  Edit
+                </Button>
                 <Button
                   variant="outline"
                   size="sm"

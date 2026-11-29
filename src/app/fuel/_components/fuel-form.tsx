@@ -6,6 +6,8 @@ import {
   createFuelEntryAction,
   updateFuelEntryAction,
   listVehiclesAction,
+  listDriversAction,
+  listBankAccountsAction,
   previewFuelMetricsAction,
 } from '@/server/actions'
 import { Button } from '@/components/ui/button'
@@ -13,6 +15,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { SearchableSelect } from '@/components/ui/searchable-select'
 import { useToast } from '@/components/ui/toast'
 
 interface FuelFormProps {
@@ -20,7 +23,8 @@ interface FuelFormProps {
     id: string
     entryDate: string | Date
     vehicleId: string
-    station: string
+    driverId?: string | null
+    bankAccountId?: string | null
     fuelType: string
     litres: number
     ratePerLitre: number
@@ -38,6 +42,8 @@ export function FuelForm({ entry, onSuccess }: FuelFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [vehicles, setVehicles] = useState<{ id: string; vehicleNo: string; makeModel: string }[]>([])
+  const [drivers, setDrivers] = useState<{ id: string; fullName: string; licenseNumber: string }[]>([])
+  const [bankAccounts, setBankAccounts] = useState<{ id: string; bankName: string; accountNumber: string; isActive: boolean }[]>([])
   const [calculatedKm, setCalculatedKm] = useState<number | null>(null)
   const [calculatedEconomy, setCalculatedEconomy] = useState<number | null>(null)
   const [hasPreviousFill, setHasPreviousFill] = useState(false)
@@ -49,7 +55,8 @@ export function FuelForm({ entry, onSuccess }: FuelFormProps) {
       ? new Date(entry.entryDate).toISOString().split('T')[0]
       : new Date().toISOString().split('T')[0],
     vehicleId: entry?.vehicleId || '',
-    station: entry?.station || '',
+    driverId: entry?.driverId || '',
+    bankAccountId: entry?.bankAccountId || '',
     fuelType: (entry?.fuelType as 'DIESEL' | 'PETROL' | 'CNG' | 'ELECTRIC') || 'DIESEL',
     litres: entry?.litres || 0,
     ratePerLitre: entry?.ratePerLitre || 0,
@@ -62,6 +69,14 @@ export function FuelForm({ entry, onSuccess }: FuelFormProps) {
         setVehicles(result.vehicles)
       }
     })
+    listDriversAction(1, 100, undefined, 'ACTIVE').then((result) => {
+      if (result.success && 'drivers' in result) {
+        setDrivers(result.drivers)
+      }
+    })
+    listBankAccountsAction(true).then((accounts) => {
+      setBankAccounts(accounts)
+    })
   }, [])
 
   useEffect(() => {
@@ -69,7 +84,8 @@ export function FuelForm({ entry, onSuccess }: FuelFormProps) {
       setFormData({
         entryDate: new Date(entry.entryDate).toISOString().split('T')[0],
         vehicleId: entry.vehicleId,
-        station: entry.station,
+        driverId: entry.driverId || '',
+        bankAccountId: entry.bankAccountId || '',
         fuelType: entry.fuelType as 'DIESEL' | 'PETROL' | 'CNG' | 'ELECTRIC',
         litres: entry.litres,
         ratePerLitre: entry.ratePerLitre,
@@ -141,7 +157,6 @@ export function FuelForm({ entry, onSuccess }: FuelFormProps) {
     const newErrors: Record<string, string> = {}
     if (!formData.entryDate) newErrors.entryDate = 'Entry date is required'
     if (!formData.vehicleId) newErrors.vehicleId = 'Vehicle is required'
-    if (!formData.station.trim()) newErrors.station = 'Station is required'
     if (formData.litres <= 0) newErrors.litres = 'Litres must be greater than 0'
     if (formData.ratePerLitre <= 0) newErrors.ratePerLitre = 'Rate per litre must be greater than 0'
     if (formData.odometerReading < 0) newErrors.odometerReading = 'Odometer reading must be non-negative'
@@ -157,16 +172,21 @@ export function FuelForm({ entry, onSuccess }: FuelFormProps) {
     setIsSubmitting(true)
     try {
       let result
+      const payload = {
+        ...formData,
+        driverId: formData.driverId || null,
+        bankAccountId: formData.bankAccountId || null,
+      }
       if (entry) {
-        result = await updateFuelEntryAction({ ...formData, id: entry.id })
+        result = await updateFuelEntryAction({ ...payload, id: entry.id })
       } else {
-        result = await createFuelEntryAction(formData)
+        result = await createFuelEntryAction(payload)
       }
 
       if (result.success) {
         toast({
           title: entry ? 'Fuel entry updated' : 'Fuel entry created',
-          description: `Fuel entry for ${formData.station} has been ${entry ? 'updated' : 'created'} successfully.`,
+          description: `Fuel entry has been ${entry ? 'updated' : 'created'} successfully.`,
         })
         onSuccess?.()
         router.push('/fuel')
@@ -207,33 +227,62 @@ export function FuelForm({ entry, onSuccess }: FuelFormProps) {
 
         <div className="space-y-2">
           <Label htmlFor="vehicleId">Vehicle</Label>
-          <Select
+          <SearchableSelect
+            id="vehicleId"
             value={formData.vehicleId}
-            onValueChange={(value) => setFormData({ ...formData, vehicleId: value })}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Select vehicle" />
-            </SelectTrigger>
-            <SelectContent>
-              {vehicles.map((v) => (
-                <SelectItem key={v.id} value={v.id}>
-                  {v.vehicleNo} - {v.makeModel}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            onChange={(value) => setFormData({ ...formData, vehicleId: value })}
+            placeholder="Select vehicle"
+            searchPlaceholder="Search vehicle..."
+            emptyMessage="No vehicles found"
+            options={vehicles.map((v) => ({
+              value: v.id,
+              label: v.vehicleNo,
+              hint: v.makeModel,
+            }))}
+          />
           {errors.vehicleId && <p className="text-sm text-red-600">{errors.vehicleId}</p>}
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="station">Station</Label>
-          <Input
-            id="station"
-            value={formData.station}
-            onChange={(e) => setFormData({ ...formData, station: e.target.value })}
-            placeholder="e.g. HP Petrol Pump"
+          <Label htmlFor="driverId">Driver</Label>
+          <SearchableSelect
+            id="driverId"
+            value={formData.driverId || 'none'}
+            onChange={(value) => setFormData({ ...formData, driverId: value === 'none' ? '' : value })}
+            placeholder="Select driver"
+            searchPlaceholder="Search driver..."
+            emptyMessage="No drivers found"
+            options={[
+              { value: 'none', label: 'Not selected' },
+              ...drivers.map((d) => ({
+                value: d.id,
+                label: d.fullName,
+                hint: d.licenseNumber,
+              })),
+            ]}
           />
-          {errors.station && <p className="text-sm text-red-600">{errors.station}</p>}
+          {errors.driverId && <p className="text-sm text-red-600">{errors.driverId}</p>}
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="bankAccountId">Bank Account</Label>
+          <Select
+            value={formData.bankAccountId || 'none'}
+            onValueChange={(value) => setFormData({ ...formData, bankAccountId: value === 'none' ? '' : value })}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Select bank account" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">Not selected</SelectItem>
+              {bankAccounts.map((account) => (
+                <SelectItem key={account.id} value={account.id}>
+                  {account.bankName} - {account.accountNumber}{account.isActive ? '' : ' (Inactive)'}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {errors.bankAccountId && <p className="text-sm text-red-600">{errors.bankAccountId}</p>}
         </div>
 
         <div className="space-y-2">

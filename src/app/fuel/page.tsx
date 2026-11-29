@@ -4,6 +4,7 @@ import { listVehiclesAction } from '@/server/actions/vehicles'
 import { FuelTable } from './_components/fuel-table'
 import { Button } from '@/components/ui/button'
 import { ExportExcelButton } from '@/components/export-excel-button'
+import { VehicleFilterSelect } from '@/components/vehicle-filter-select'
 import Link from 'next/link'
 import { Search, Filter, Calendar, ChevronDown } from 'lucide-react'
 
@@ -82,16 +83,20 @@ export default async function FuelPage({ searchParams }: FuelPageProps) {
           />
         </div>
 
-        <select
-          name="vehicleId"
-          value={vehicleId}
-          className="h-10 rounded-md border border-input bg-background px-3 py-2 text-sm"
-        >
-          <option value="">All Vehicles</option>
-          {vehiclesResult.success && 'vehicles' in vehiclesResult && vehiclesResult.vehicles.map((v: any) => (
-            <option key={v.id} value={v.id}>{v.vehicleNo} - {v.makeModel}</option>
-          ))}
-        </select>
+        <div className="w-full sm:w-auto">
+          <VehicleFilterSelect
+            defaultValue={vehicleId}
+            vehicles={
+              vehiclesResult.success && 'vehicles' in vehiclesResult
+                ? vehiclesResult.vehicles.map((v: any) => ({
+                    id: v.id,
+                    vehicleNo: v.vehicleNo,
+                    makeModel: v.makeModel,
+                  }))
+                : []
+            }
+          />
+        </div>
 
         <select
           name="fuelType"

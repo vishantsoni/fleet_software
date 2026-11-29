@@ -7,8 +7,8 @@ import { Button } from '@/components/ui/button'
 import { formatCurrency, formatDate, formatNumber } from '@/server/utils/formatters'
 import { Badge } from '@/components/ui/badge'
 import { TripForm } from './trip-form'
-import { updateTripStatus } from '@/server/actions/trips'
-import { ChevronLeft, ChevronRight, Check, Edit, Eye, MoreHorizontal, Play } from 'lucide-react'
+import { updateTripStatus, deleteTrip } from '@/server/actions/trips'
+import { ChevronLeft, ChevronRight, Check, Edit, Eye, MoreHorizontal, Play, Trash2 } from 'lucide-react'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import Link from 'next/link'
 
@@ -22,10 +22,11 @@ interface TripActionsProps {
   trip: TripWithRelations
   loading: boolean
   onEdit: () => void
+  onDelete: () => void
   onStatusChange: (status: 'IN_PROGRESS' | 'COMPLETED') => void
 }
 
-function TripActions({ trip, loading, onEdit, onStatusChange }: TripActionsProps) {
+function TripActions({ trip, loading, onEdit, onDelete, onStatusChange }: TripActionsProps) {
   const itemClassName =
     'flex cursor-pointer select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50'
 
@@ -72,6 +73,14 @@ function TripActions({ trip, loading, onEdit, onStatusChange }: TripActionsProps
               Complete
             </DropdownMenu.Item>
           )}
+          <DropdownMenu.Item
+            className={`${itemClassName} text-red-600 focus:text-red-600`}
+            disabled={loading}
+            onSelect={onDelete}
+          >
+            <Trash2 className="h-4 w-4" />
+            Delete
+          </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
@@ -106,6 +115,23 @@ export function TripTable({ trips, page, total }: TripTableProps) {
       }
     } catch (error) {
       console.error('Failed to update trip status:', error)
+    } finally {
+      setLoading(null)
+    }
+  }
+
+  const handleDelete = async (tripId: string) => {
+    if (!confirm('Are you sure you want to delete this trip?')) return
+    setLoading(tripId)
+    try {
+      const result = await deleteTrip(tripId)
+      if (result.success) {
+        router.refresh()
+      } else {
+        alert(result.error || 'Failed to delete trip')
+      }
+    } catch (error) {
+      console.error('Failed to delete trip:', error)
     } finally {
       setLoading(null)
     }
@@ -177,6 +203,7 @@ export function TripTable({ trips, page, total }: TripTableProps) {
                         trip={trip}
                         loading={loading === trip.id}
                         onEdit={() => setEditingTrip(trip)}
+                        onDelete={() => void handleDelete(trip.id)}
                         onStatusChange={(status) => void handleStatusChange(trip.id, status)}
                       />
                     </div>
@@ -293,6 +320,7 @@ export function TripTable({ trips, page, total }: TripTableProps) {
                   trip={trip}
                   loading={loading === trip.id}
                   onEdit={() => setEditingTrip(trip)}
+                  onDelete={() => void handleDelete(trip.id)}
                   onStatusChange={(status) => void handleStatusChange(trip.id, status)}
                 />
               </div>

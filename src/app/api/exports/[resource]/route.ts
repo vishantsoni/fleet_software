@@ -152,7 +152,6 @@ export async function GET(request: NextRequest, { params }: { params: { resource
         { header: 'Destination', key: 'destination', width: 22 },
         { header: 'KM', key: 'totalKm', width: 12 },
         { header: 'Freight Amount', key: 'freightAmount', width: 18 },
-        { header: 'Revenue', key: 'revenue', width: 18 },
         { header: 'Advance', key: 'advance', width: 16 },
         { header: 'Commission Deduct', key: 'commissionDeduct', width: 20 },
         { header: 'Balance', key: 'balance', width: 16 },
@@ -171,7 +170,6 @@ export async function GET(request: NextRequest, { params }: { params: { resource
         destination: trip.destination,
         totalKm: Number(trip.totalKm),
         freightAmount: Number(trip.freightAmount),
-        revenue: Number(trip.revenue),
         advance: Number(trip.advance),
         commissionDeduct: Number(trip.commissionDeduct),
         balance: Number(trip.revenue) - Number(trip.advance) - Number(trip.commissionDeduct),
@@ -260,6 +258,8 @@ if (params.resource === 'expenses') {
         orderBy: { entryDate: 'desc' },
         include: {
           vehicle: { select: { vehicleNo: true, makeModel: true } },
+          driver: { select: { fullName: true } },
+          bankAccount: { select: { bankName: true, accountNumber: true } },
         },
       })
 
@@ -267,7 +267,8 @@ if (params.resource === 'expenses') {
         { header: 'Date', key: 'entryDate', width: 18 },
         { header: 'Vehicle No', key: 'vehicleNo', width: 18 },
         { header: 'Vehicle Model', key: 'vehicleModel', width: 24 },
-        { header: 'Station', key: 'station', width: 24 },
+        { header: 'Driver', key: 'driver', width: 24 },
+        { header: 'Bank Account', key: 'bankAccount', width: 28 },
         { header: 'Fuel Type', key: 'fuelType', width: 14 },
         { header: 'Litres', key: 'litres', width: 14 },
         { header: 'Rate/Litre', key: 'ratePerLitre', width: 16 },
@@ -279,7 +280,10 @@ if (params.resource === 'expenses') {
         entryDate: entry.entryDate,
         vehicleNo: entry.vehicle.vehicleNo,
         vehicleModel: entry.vehicle.makeModel,
-        station: entry.station,
+        driver: entry.driver?.fullName ?? '',
+        bankAccount: entry.bankAccount
+          ? `${entry.bankAccount.bankName} - ${entry.bankAccount.accountNumber}`
+          : '',
         fuelType: entry.fuelType,
         litres: Number(entry.litres),
         ratePerLitre: Number(entry.ratePerLitre),
@@ -287,6 +291,124 @@ if (params.resource === 'expenses') {
         odometerReading: entry.odometerReading,
         kmSinceLastFill: Number(entry.kmSinceLastFill),
         fuelEconomy: entry.fuelEconomy === null ? null : Number(entry.fuelEconomy),
+      })))
+    }
+
+    if (params.resource === 'maintenance') {
+      const where: Prisma.MaintenanceJobWhereInput = {}
+      const vehicleId = searchParams.get('vehicleId')
+      const jobType = searchParams.get('jobType')
+      const dateFrom = searchParams.get('dateFrom')
+      const dateTo = searchParams.get('dateTo')
+
+      if (vehicleId) where.vehicleId = vehicleId
+      if (jobType === 'PREVENTATIVE' || jobType === 'BREAKDOWN') {
+        where.jobType = jobType
+      }
+
+      if (dateFrom || dateTo) {
+        const dateFilter: Prisma.DateTimeFilter = {}
+        if (dateFrom) {
+          const parsed = new Date(dateFrom)
+          if (Number.isNaN(parsed.getTime())) {
+            return NextResponse.json({ error: 'Invalid start date.' }, { status: 400 })
+          }
+          dateFilter.gte = parsed
+        }
+        if (dateTo) {
+          const parsed = new Date(dateTo)
+          if (Number.isNaN(parsed.getTime())) {
+            return NextResponse.json({ error: 'Invalid end date.' }, { status: 400 })
+          }
+          dateFilter.lte = parsed
+        }
+        if (dateFrom && dateTo && dateFilter.gte! > dateFilter.lte!) {
+          return NextResponse.json({ error: 'Start date must be on or before end date.' }, { status: 400 })
+        }
+        where.jobDate = dateFilter
+      }
+
+      const jobs = await prisma.maintenanceJob.findMany({
+        where,
+        orderBy: { jobDate: 'desc' },
+        include: {
+          vehicle: { select: { vehicleNo: true, makeModel: true } },
+          workshop: { select: { name: true } },
+        },
+      })
+
+      return createWorkbook('maintenance.xlsx', 'Maintenance', [
+        { header: 'Date', key: 'jobDate', width: 18 },
+        { header: 'Vehicle No', key: 'vehicleNo', width: 18 },
+        { header: 'Vehicle Model', key: 'vehicleModel', width: 24 },
+        { header: 'Odometer (km)', key: 'odometerAtService', width: 16 },
+        { header: 'Job Type', key: 'jobType', width: 16 },
+        { header: 'Workshop', key: 'workshop', width: 24 },
+        { header: 'Parts Cost', key: 'partsCost', width: 16 },
+        { header: 'Labour Cost', key: 'labourCost', width: 16 },
+        { header: 'Total Cost', key: 'totalCost', width: 16 },
+        { header: 'Description', key: 'description', width: 40 },
+      ], jobs.map((job) => ({
+        jobDate: job.jobDate,
+        vehicleNo: job.vehicle.vehicleNo,
+        vehicleModel: job.vehicle.makeModel,
+        odometerAtService: job.odometerAtService,
+        jobType: job.jobType,
+        workshop: job.workshop?.name ?? '',
+        partsCost: Number(job.partsCost),
+        labourCost: Number(job.labourCost),
+        totalCost: Number(job.totalCost),
+        description: job.description ?? '',
+      })))
+    }
+
+    if (params.resource === 'tyres') {
+      const where: Prisma.TyreWhereInput = {}
+      const vehicleId = searchParams.get('vehicleId')
+      const status = searchParams.get('status')
+
+      if (vehicleId) where.vehicleId = vehicleId
+      if (status) where.status = status
+
+      const tyres = await prisma.tyre.findMany({
+        where,
+        orderBy: { purchaseDate: 'desc' },
+        include: {
+          vehicle: { select: { vehicleNo: true, makeModel: true } },
+          bankAccount: { select: { bankName: true, accountNumber: true } },
+        },
+      })
+
+      return createWorkbook('tyres.xlsx', 'Tyres', [
+        { header: 'Purchase Date', key: 'purchaseDate', width: 18 },
+        { header: 'Vehicle No', key: 'vehicleNo', width: 18 },
+        { header: 'Vehicle Model', key: 'vehicleModel', width: 24 },
+        { header: 'Axle', key: 'axlePosition', width: 10 },
+        { header: 'Brand', key: 'brand', width: 18 },
+        { header: 'Size', key: 'size', width: 16 },
+        { header: 'Vendor', key: 'vendorName', width: 24 },
+        { header: 'Bank Account', key: 'bankAccount', width: 28 },
+        { header: 'Purchase Cost', key: 'purchaseCost', width: 16 },
+        { header: 'Fitted KM', key: 'fittedOdometer', width: 14 },
+        { header: 'Removal KM', key: 'removalOdometer', width: 14 },
+        { header: 'Cost/KM', key: 'costPerKm', width: 14 },
+        { header: 'Status', key: 'status', width: 14 },
+      ], tyres.map((tyre) => ({
+        purchaseDate: tyre.purchaseDate,
+        vehicleNo: tyre.vehicle.vehicleNo,
+        vehicleModel: tyre.vehicle.makeModel,
+        axlePosition: tyre.axlePosition,
+        brand: tyre.brand,
+        size: tyre.size,
+        vendorName: tyre.vendorName ?? '',
+        bankAccount: tyre.bankAccount
+          ? `${tyre.bankAccount.bankName} - ${tyre.bankAccount.accountNumber}`
+          : '',
+        purchaseCost: Number(tyre.purchaseCost),
+        fittedOdometer: tyre.fittedOdometer,
+        removalOdometer: tyre.removalOdometer ?? '',
+        costPerKm: tyre.costPerKm === null ? '' : Number(tyre.costPerKm),
+        status: tyre.status,
       })))
     }
 
