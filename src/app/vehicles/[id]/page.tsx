@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { WhatsAppDocumentShare } from '@/app/_components/whatsapp-document-share'
+import { DeleteVehicleDocumentButton } from '@/app/vehicles/_components/delete-vehicle-document-button'
 
 interface VehicleDetailPageProps {
   params: Promise<{ id: string }>
@@ -289,6 +290,7 @@ async function VehicleDetail({ id }: { id: string }) {
                           documentName={`${vehicle.vehicleNo} - ${document.customType || document.documentType.replace(/_/g, ' ')}`}
                         />
                       )}
+                      <DeleteVehicleDocumentButton documentId={document.id} />
                     </div>
                   ))}
                 </div>

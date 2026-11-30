@@ -23,6 +23,12 @@ const VehicleExpenseSchema = z.object({
   notes: z.string().trim().max(500).optional().nullable(),
 })
 
+const MiscDeductionSchema = z.object({
+  deductionDate: z.coerce.date(),
+  amount: z.coerce.number().positive().multipleOf(0.01),
+  notes: z.string().trim().max(500).optional().nullable(),
+})
+
 function parseSalaryMonth(value: string) {
   const match = /^(\d{4})-(\d{2})$/.exec(value)
   if (!match) throw new Error('Choose a valid salary month.')
@@ -87,7 +93,7 @@ export async function getDriverSalarySummary(driverId: string, monthValue: strin
   })
   if (!driver) throw new Error('Driver not found.')
 
-  const [monthAdvances, attendance, expenses, advancesToDate, previousPayments, salaryPayment, recentPayments] = await Promise.all([
+  const [monthAdvances, attendance, expenses, miscDeductions, advancesToDate, previousPayments, salaryPayment, recentPayments] = await Promise.all([
     prisma.driverAdvance.findMany({
       where: { driverId, advanceDate: { gte: period.start, lt: period.end } },
       orderBy: { advanceDate: 'desc' },
@@ -102,6 +108,10 @@ export async function getDriverSalarySummary(driverId: string, monthValue: strin
     prisma.driverVehicleExpense.findMany({
       where: { driverId, expenseDate: { gte: period.start, lt: period.end } },
       orderBy: { expenseDate: 'desc' },
+    }),
+    prisma.driverMiscDeduction.findMany({
+      where: { driverId, deductionDate: { gte: period.start, lt: period.end } },
+      orderBy: { deductionDate: 'desc' },
     }),
     prisma.driverAdvance.aggregate({
       where: { driverId, advanceDate: { lt: period.end } },
@@ -138,6 +148,9 @@ export async function getDriverSalarySummary(driverId: string, monthValue: strin
   const expenseReimbursement = salaryPayment
     ? new Prisma.Decimal(salaryPayment.expenseReimbursed)
     : expenses.reduce((total, expense) => total.plus(expense.amount), new Prisma.Decimal(0))
+  const miscDeduction = salaryPayment
+    ? new Prisma.Decimal(salaryPayment.miscDeducted)
+    : miscDeductions.reduce((total, deduction) => total.plus(deduction.amount), new Prisma.Decimal(0))
   const earnedSalary = Prisma.Decimal.max(baseSalary.minus(absenceDeduction), 0)
   const advanceDeduction = salaryPayment
     ? new Prisma.Decimal(salaryPayment.advanceDeducted)
@@ -152,6 +165,8 @@ export async function getDriverSalarySummary(driverId: string, monthValue: strin
     absenceDeduction: Number(absenceDeduction),
     expenses: expenses.map((expense) => ({ ...expense, amount: Number(expense.amount) })),
     expenseReimbursement: Number(expenseReimbursement),
+    miscDeductions: miscDeductions.map((deduction) => ({ ...deduction, amount: Number(deduction.amount) })),
+    miscDeduction: Number(miscDeduction),
     monthAdvanceTotal: Number(
       monthAdvances.reduce((total, advance) => total.plus(advance.amount), new Prisma.Decimal(0))
     ),
@@ -159,7 +174,11 @@ export async function getDriverSalarySummary(driverId: string, monthValue: strin
     advanceDeduction: Number(advanceDeduction),
     netSalary: salaryPayment
       ? Number(salaryPayment.netSalary)
-      : Number(Prisma.Decimal.max(earnedSalary.minus(advanceDeduction), 0).plus(expenseReimbursement)),
+      : Number(
+          Prisma.Decimal.max(earnedSalary.minus(advanceDeduction).minus(miscDeduction), 0).plus(
+            expenseReimbursement
+          )
+        ),
     salaryPayment: salaryPayment
       ? {
           ...salaryPayment,
@@ -167,6 +186,7 @@ export async function getDriverSalarySummary(driverId: string, monthValue: strin
           advanceDeducted: Number(salaryPayment.advanceDeducted),
           absenceDeducted: Number(salaryPayment.absenceDeducted),
           expenseReimbursed: Number(salaryPayment.expenseReimbursed),
+          miscDeducted: Number(salaryPayment.miscDeducted),
           netSalary: Number(salaryPayment.netSalary),
         }
       : null,
@@ -176,6 +196,7 @@ export async function getDriverSalarySummary(driverId: string, monthValue: strin
       advanceDeducted: Number(payment.advanceDeducted),
       absenceDeducted: Number(payment.absenceDeducted),
       expenseReimbursed: Number(payment.expenseReimbursed),
+      miscDeducted: Number(payment.miscDeducted),
       netSalary: Number(payment.netSalary),
     })),
   }
@@ -299,8 +320,81 @@ export async function addDriverVehicleExpense(driverId: string, input: unknown, 
   revalidatePath(`/drivers/${driverId}/salary`)
 }
 
-export async function settleDriverSalary(driverId: string, monthValue: string) {
+export async function addDriverMiscDeduction(driverId: string, input: unknown, monthValue: string) {
   const period = parseSalaryMonth(monthValue)
+  const data = MiscDeductionSchema.parse(input)
+  if (data.deductionDate < period.start || data.deductionDate >= period.end) {
+    throw new Error('Deduction date must be in the selected salary month.')
+  }
+  if (data.deductionDate > new Date()) {
+    throw new Error('Deduction date cannot be in the future.')
+  }
+
+  await prisma.$transaction(async (transaction) => {
+    await ensureSalaryMonthEditable(transaction, driverId, period)
+    await transaction.driverMiscDeduction.create({
+      data: { driverId, ...data },
+    })
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
+
+  revalidatePath(`/drivers/${driverId}/salary`)
+}
+
+export async function updateDriverMiscDeduction(
+  driverId: string,
+  deductionId: string,
+  input: unknown,
+  monthValue: string
+) {
+  const period = parseSalaryMonth(monthValue)
+  const data = MiscDeductionSchema.parse(input)
+  if (data.deductionDate < period.start || data.deductionDate >= period.end) {
+    throw new Error('Deduction date must be in the selected salary month.')
+  }
+  if (data.deductionDate > new Date()) {
+    throw new Error('Deduction date cannot be in the future.')
+  }
+
+  await prisma.$transaction(async (transaction) => {
+    await ensureSalaryMonthEditable(transaction, driverId, period)
+
+    const existing = await transaction.driverMiscDeduction.findFirst({
+      where: { id: deductionId, driverId },
+      select: { id: true },
+    })
+    if (!existing) throw new Error('Deduction not found.')
+
+    await transaction.driverMiscDeduction.update({
+      where: { id: deductionId },
+      data,
+    })
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
+
+  revalidatePath(`/drivers/${driverId}/salary`)
+}
+
+export async function deleteDriverMiscDeduction(driverId: string, deductionId: string, monthValue: string) {
+  const period = parseSalaryMonth(monthValue)
+
+  await prisma.$transaction(async (transaction) => {
+    await ensureSalaryMonthEditable(transaction, driverId, period)
+
+    const existing = await transaction.driverMiscDeduction.findFirst({
+      where: { id: deductionId, driverId },
+      select: { id: true },
+    })
+    if (!existing) throw new Error('Deduction not found.')
+
+    await transaction.driverMiscDeduction.delete({ where: { id: deductionId } })
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
+
+  revalidatePath(`/drivers/${driverId}/salary`)
+}
+
+export async function settleDriverSalary(driverId: string, monthValue: string, paidDateValue?: string) {
+  const period = parseSalaryMonth(monthValue)
+  const paidAt = paidDateValue ? new Date(paidDateValue) : new Date()
+  if (Number.isNaN(paidAt.getTime())) throw new Error('Enter a valid salary paid date.')
 
   await prisma.$transaction(async (transaction) => {
     const driver = await transaction.driver.findUnique({
@@ -325,7 +419,7 @@ export async function settleDriverSalary(driverId: string, monthValue: string) {
     })
     if (laterPayment) throw new Error('Settle salary months in chronological order.')
 
-    const [advances, priorDeductions, attendance, expenses] = await Promise.all([
+    const [advances, priorDeductions, attendance, expenses, miscDeductions] = await Promise.all([
       transaction.driverAdvance.aggregate({
         where: { driverId, advanceDate: { lt: period.end } },
         _sum: { amount: true },
@@ -351,6 +445,10 @@ export async function settleDriverSalary(driverId: string, monthValue: string) {
         where: { driverId, expenseDate: { gte: period.start, lt: period.end } },
         _sum: { amount: true },
       }),
+      transaction.driverMiscDeduction.aggregate({
+        where: { driverId, deductionDate: { gte: period.start, lt: period.end } },
+        _sum: { amount: true },
+      }),
     ])
 
     const outstanding = Prisma.Decimal.max(
@@ -366,7 +464,10 @@ export async function settleDriverSalary(driverId: string, monthValue: string) {
     const earnedSalary = Prisma.Decimal.max(baseSalary.minus(absenceDeducted), 0)
     const advanceDeducted = Prisma.Decimal.min(earnedSalary, outstanding)
     const expenseReimbursed = decimalSum(expenses._sum.amount)
-    const netSalary = Prisma.Decimal.max(earnedSalary.minus(advanceDeducted), 0).plus(expenseReimbursed)
+    const miscDeducted = decimalSum(miscDeductions._sum.amount)
+    const netSalary = Prisma.Decimal.max(earnedSalary.minus(advanceDeducted).minus(miscDeducted), 0).plus(
+      expenseReimbursed
+    )
 
     await transaction.driverSalaryPayment.create({
       data: {
@@ -377,7 +478,9 @@ export async function settleDriverSalary(driverId: string, monthValue: string) {
         advanceDeducted,
         absenceDeducted,
         expenseReimbursed,
+        miscDeducted,
         netSalary,
+        paidAt,
       },
     })
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })

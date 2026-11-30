@@ -36,6 +36,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
           <tr><td class="label">Absence Deduction</td><td class="value">${summary.salaryPayment?.absenceDeducted ?? summary.absenceDeduction ?? 0}</td></tr>
           <tr><td class="label">Advance Deduction</td><td class="value">${summary.salaryPayment?.advanceDeducted ?? summary.advanceDeduction ?? 0}</td></tr>
           <tr><td class="label">Expense Reimbursed</td><td class="value">${summary.salaryPayment?.expenseReimbursed ?? summary.expenseReimbursement ?? 0}</td></tr>
+          <tr><td class="label">Misc Deduction</td><td class="value">${summary.salaryPayment?.miscDeducted ?? summary.miscDeduction ?? 0}</td></tr>
           <tr><td class="label total">Net Payable</td><td class="value total">${summary.salaryPayment?.netSalary ?? summary.netSalary ?? 0}</td></tr>
         </table>
       </div>

@@ -1,6 +1,7 @@
 'use server'
 
 import { z } from 'zod'
+import path from 'path'
 import prisma from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { CreateDocumentSchema, UpdateDocumentSchema } from '@/server/utils/validators'
@@ -31,6 +32,29 @@ export async function createVehicleDocument(
   revalidatePath(`/vehicles/${vehicleId}`)
 
   return document
+}
+
+export async function deleteVehicleDocument(id: string) {
+  const document = await prisma.vehicleDocument.findUnique({ where: { id } })
+  if (!document) throw new Error('Document not found')
+
+  await prisma.vehicleDocument.delete({ where: { id } })
+
+  if (document.fileUrl) {
+    const filename = document.fileUrl.split('/').pop()
+    if (filename) {
+      const uploadDirectory = path.join(process.env.DOCUMENT_UPLOAD_DIR || path.join(process.cwd(), 'uploads'), 'vehicle-documents')
+      const { rm } = await import('fs/promises')
+      try {
+        await rm(path.join(uploadDirectory, filename), { force: true })
+      } catch {}
+    }
+  }
+
+  revalidatePath('/compliance')
+  revalidatePath(`/vehicles/${document.vehicleId}`)
+
+  return { success: true }
 }
 
 export async function createDriverDocument(

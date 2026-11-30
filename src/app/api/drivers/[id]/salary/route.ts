@@ -4,6 +4,9 @@ import {
   addDriverAdvance,
   updateDriverAdvance,
   deleteDriverAdvance,
+  addDriverMiscDeduction,
+  updateDriverMiscDeduction,
+  deleteDriverMiscDeduction,
   getDriverSalarySummary,
   saveDriverAttendance,
   settleDriverSalary,
@@ -93,8 +96,26 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       await addDriverVehicleExpense(id, body, body.month)
       return NextResponse.json({ success: true })
     }
+    if (body.action === 'add-misc-deduction') {
+      await addDriverMiscDeduction(id, body, body.month)
+      return NextResponse.json({ success: true })
+    }
+    if (body.action === 'update-misc-deduction') {
+      if (typeof body.deductionId !== 'string') {
+        return NextResponse.json({ error: 'Deduction ID is required.' }, { status: 400 })
+      }
+      await updateDriverMiscDeduction(id, body.deductionId, body, body.month)
+      return NextResponse.json({ success: true })
+    }
+    if (body.action === 'delete-misc-deduction') {
+      if (typeof body.deductionId !== 'string') {
+        return NextResponse.json({ error: 'Deduction ID is required.' }, { status: 400 })
+      }
+      await deleteDriverMiscDeduction(id, body.deductionId, body.month)
+      return NextResponse.json({ success: true })
+    }
     if (body.action === 'settle-salary') {
-      await settleDriverSalary(id, body.month)
+      await settleDriverSalary(id, body.month, body.paidDate)
       return NextResponse.json({ success: true })
     }
     return NextResponse.json({ error: 'Choose a valid salary action.' }, { status: 400 })

@@ -20,6 +20,7 @@ interface SalaryPayment {
   advanceDeducted: number
   absenceDeducted: number
   expenseReimbursed: number
+  miscDeducted: number
   netSalary: number
   paidAt: string
 }
@@ -46,6 +47,13 @@ interface Advance {
   notes: string | null
 }
 
+interface MiscDeduction {
+  id: string
+  amount: number
+  deductionDate: string
+  notes: string | null
+}
+
 interface SalarySummary {
   month: string
   monthAdvanceTotal: number
@@ -56,6 +64,8 @@ interface SalarySummary {
   absenceDeduction: number
   expenses: VehicleExpense[]
   expenseReimbursement: number
+  miscDeductions: MiscDeduction[]
+  miscDeduction: number
   netSalary: number
   salaryPayment: SalaryPayment | null
   advances: Advance[]
@@ -86,10 +96,15 @@ export function DriverSalaryManager({ driverId, driverName, baseSalary }: Driver
   const [attendanceDate, setAttendanceDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [attendanceStatus, setAttendanceStatus] = useState<'PRESENT' | 'ABSENT'>('PRESENT')
   const [expenseDate, setExpenseDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [paidDate, setPaidDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [amount, setAmount] = useState('')
   const [notes, setNotes] = useState('')
   const [expenseAmount, setExpenseAmount] = useState('')
   const [expenseNotes, setExpenseNotes] = useState('')
+  const [deductionDate, setDeductionDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [deductionAmount, setDeductionAmount] = useState('')
+  const [deductionNotes, setDeductionNotes] = useState('')
+  const [editingDeduction, setEditingDeduction] = useState<MiscDeduction | null>(null)
   const [summary, setSummary] = useState<SalarySummary | null>(null)
   const [editingAdvance, setEditingAdvance] = useState<Advance | null>(null)
   const [bankAccounts, setBankAccounts] = useState<{ id: string; bankName: string; accountNumber: string; isActive: boolean }[]>([])
@@ -205,7 +220,7 @@ export function DriverSalaryManager({ driverId, driverName, baseSalary }: Driver
   }
 
   const settleSalary = async () => {
-    await submitAction({ action: 'settle-salary' }, 'Salary marked as paid')
+    await submitAction({ action: 'settle-salary', paidDate }, 'Salary marked as paid')
   }
 
   const saveAttendance = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -231,6 +246,54 @@ export function DriverSalaryManager({ driverId, driverName, baseSalary }: Driver
       setExpenseAmount('')
       setExpenseNotes('')
     }
+  }
+
+  const addMiscDeduction = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const saved = await submitAction(
+      editingDeduction
+        ? {
+            action: 'update-misc-deduction',
+            deductionId: editingDeduction.id,
+            amount: Number(deductionAmount),
+            deductionDate,
+            notes: deductionNotes.trim() || null,
+          }
+        : {
+            action: 'add-misc-deduction',
+            amount: Number(deductionAmount),
+            deductionDate,
+            notes: deductionNotes.trim() || null,
+          },
+      editingDeduction ? 'Deduction updated' : 'Deduction recorded'
+    )
+    if (saved) {
+      setDeductionAmount('')
+      setDeductionNotes('')
+      setEditingDeduction(null)
+    }
+  }
+
+  const startEditDeduction = (deduction: MiscDeduction) => {
+    setEditingDeduction(deduction)
+    setDeductionAmount(String(deduction.amount))
+    setDeductionDate(deduction.deductionDate.slice(0, 10))
+    setDeductionNotes(deduction.notes || '')
+  }
+
+  const cancelEditDeduction = () => {
+    setEditingDeduction(null)
+    setDeductionAmount('')
+    setDeductionNotes('')
+  }
+
+  const deleteDeduction = async (deduction: MiscDeduction) => {
+    if (!confirm('Are you sure you want to delete this deduction?')) return
+    await submitAction(
+      { action: 'delete-misc-deduction', deductionId: deduction.id },
+      'Deduction deleted'
+    )
+    if (editingDeduction?.id === deduction.id) cancelEditDeduction()
   }
 
   const currentMonth = new Date().toISOString().slice(0, 7)
@@ -264,6 +327,7 @@ export function DriverSalaryManager({ driverId, driverName, baseSalary }: Driver
             if (!isDateInMonth(advanceDate)) setAdvanceDate(`${selectedMonth}-01`)
             if (!isDateInMonth(attendanceDate)) setAttendanceDate(`${selectedMonth}-01`)
             if (!isDateInMonth(expenseDate)) setExpenseDate(`${selectedMonth}-01`)
+            if (!isDateInMonth(deductionDate)) setDeductionDate(`${selectedMonth}-01`)
           }}
         />
       </div>
@@ -321,6 +385,13 @@ export function DriverSalaryManager({ driverId, driverName, baseSalary }: Driver
             <p className="text-2xl font-bold">{money(summary?.expenseReimbursement || 0)}</p>
             <p className="text-xs text-muted-foreground">Added as reimbursement</p>
           </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Misc deductions</CardTitle>
+            <CalendarDays className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent><p className="text-2xl font-bold">{money(summary?.miscDeduction || 0)}</p></CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -630,21 +701,156 @@ export function DriverSalaryManager({ driverId, driverName, baseSalary }: Driver
         </Card>
       </div>
 
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.8fr)]">
+        <Card>
+          <CardHeader>
+            <CardTitle>Misc deductions - {monthLabel(month)}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {loading ? (
+              <p className="text-sm text-muted-foreground">Loading salary details...</p>
+            ) : summary?.miscDeductions.length ? (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b text-left">
+                      <th className="p-2 font-medium">Date</th>
+                      <th className="p-2 font-medium">Reason / Note</th>
+                      <th className="p-2 text-right font-medium">Amount</th>
+                      <th className="p-2 text-right font-medium">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {summary.miscDeductions.map((deduction) => (
+                      <tr key={deduction.id} className="border-b last:border-0">
+                        <td className="p-2">{formatDate(deduction.deductionDate)}</td>
+                        <td className="p-2">{deduction.notes || '—'}</td>
+                        <td className="p-2 text-right">{money(deduction.amount)}</td>
+                        <td className="p-2">
+                          <div className="flex items-center justify-end gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => startEditDeduction(deduction)}
+                              disabled={submitting || !!summary?.salaryPayment}
+                            >
+                              Edit
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="text-red-600 hover:text-red-600"
+                              onClick={() => void deleteDeduction(deduction)}
+                              disabled={submitting || !!summary?.salaryPayment}
+                            >
+                              Delete
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">No misc deductions recorded for this month.</p>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader><CardTitle>{editingDeduction ? 'Edit deduction' : 'Record a misc deduction'}</CardTitle></CardHeader>
+          <CardContent>
+            <form className="space-y-4" onSubmit={addMiscDeduction}>
+              <div className="space-y-2">
+                <Label htmlFor="deductionAmount">Amount (₹)</Label>
+                <Input
+                  id="deductionAmount"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  required
+                  value={deductionAmount}
+                  onChange={(event) => setDeductionAmount(event.target.value)}
+                  disabled={submitting || !!summary?.salaryPayment}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="deductionDate">Date</Label>
+                <Input
+                  id="deductionDate"
+                  type="date"
+                  required
+                  value={deductionDate}
+                  max={new Date().toISOString().slice(0, 10)}
+                  onChange={(event) => setDeductionDate(event.target.value)}
+                  disabled={submitting || !!summary?.salaryPayment}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="deductionNotes">Note (optional)</Label>
+                <Input
+                  id="deductionNotes"
+                  maxLength={500}
+                  value={deductionNotes}
+                  onChange={(event) => setDeductionNotes(event.target.value)}
+                  placeholder="Reason for deduction"
+                  disabled={submitting || !!summary?.salaryPayment}
+                />
+              </div>
+              <div className="flex gap-2">
+                <Button type="submit" className="w-full" disabled={submitting || !!summary?.salaryPayment || loading}>
+                  {submitting ? 'Saving...' : editingDeduction ? 'Update deduction' : 'Add deduction'}
+                </Button>
+                {editingDeduction && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={cancelEditDeduction}
+                    disabled={submitting}
+                  >
+                    Cancel
+                  </Button>
+                )}
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+
       <Card>
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle>Salary settlement</CardTitle>
             <p className="mt-1 text-sm text-muted-foreground">
-              Net payable = salary − absent deduction − advance deduction + driver-paid expense reimbursement.
+              Net payable = salary − absent deduction − advance deduction − misc deductions + driver-paid expense reimbursement.
               Absent days are prorated across the month&apos;s calendar days.
             </p>
           </div>
-          <Button
-            onClick={settleSalary}
-            disabled={loading || submitting || !!summary?.salaryPayment || !summary}
-          >
-            {summary?.salaryPayment ? 'Salary paid' : submitting ? 'Saving...' : `Mark ${money(summary?.netSalary || 0)} as paid`}
-          </Button>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            {!summary?.salaryPayment && (
+              <div className="space-y-2">
+                <Label htmlFor="paidDate">Salary paid on</Label>
+                <Input
+                  id="paidDate"
+                  type="date"
+                  required
+                  value={paidDate}
+                  max={new Date().toISOString().slice(0, 10)}
+                  onChange={(event) => setPaidDate(event.target.value)}
+                  disabled={loading || submitting || !summary}
+                />
+              </div>
+            )}
+            <Button
+              onClick={settleSalary}
+              disabled={loading || submitting || !!summary?.salaryPayment || !summary || !paidDate}
+            >
+              {summary?.salaryPayment ? 'Salary paid' : submitting ? 'Saving...' : `Mark ${money(summary?.netSalary || 0)} as paid`}
+            </Button>
+          </div>
         </CardHeader>
       </Card>
 
@@ -661,6 +867,7 @@ export function DriverSalaryManager({ driverId, driverName, baseSalary }: Driver
                     <th className="p-2 text-right font-medium">Absent deduction</th>
                     <th className="p-2 text-right font-medium">Advance deducted</th>
                     <th className="p-2 text-right font-medium">Expense reimbursed</th>
+                    <th className="p-2 text-right font-medium">Misc deducted</th>
                     <th className="p-2 text-right font-medium">Paid</th>
                     <th className="p-2 text-right font-medium">Paid on</th>
                   </tr>
@@ -672,8 +879,9 @@ export function DriverSalaryManager({ driverId, driverName, baseSalary }: Driver
                       <td className="p-2 text-right">{money(payment.baseSalary)}</td>
                       <td className="p-2 text-right">{money(payment.absenceDeducted)}</td>
                       <td className="p-2 text-right">{money(payment.advanceDeducted)}</td>
-                      <td className="p-2 text-right">{money(payment.expenseReimbursed)}</td>
-                      <td className="p-2 text-right">{money(payment.netSalary)}</td>
+                       <td className="p-2 text-right">{money(payment.expenseReimbursed)}</td>
+                       <td className="p-2 text-right">{money(payment.miscDeducted)}</td>
+                       <td className="p-2 text-right">{money(payment.netSalary)}</td>
                       <td className="p-2 text-right">{formatDate(payment.paidAt)}</td>
                       <td className="p-2 text-right"><a href={`/api/drivers/${driverId}/salary/pdf?month=${payment.salaryYear}-${String(payment.salaryMonth).padStart(2,'0')}`} target="_blank" rel="noreferrer">Print</a></td>
                     </tr>

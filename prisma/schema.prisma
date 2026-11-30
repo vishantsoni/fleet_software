@@ -258,6 +258,7 @@ model Driver {
   salaryPayments     DriverSalaryPayment[]
   attendance         DriverAttendance[]
   vehicleExpenses    DriverVehicleExpense[]
+  miscDeductions     DriverMiscDeduction[]
   expenses           Expense[]
   fuelEntries        FuelEntry[]
 
@@ -292,6 +293,7 @@ model DriverSalaryPayment {
   advanceDeducted    Decimal  @db.Decimal(10, 2)
   absenceDeducted    Decimal  @default(0) @db.Decimal(10, 2)
   expenseReimbursed  Decimal  @default(0) @db.Decimal(10, 2)
+  miscDeducted       Decimal  @default(0) @db.Decimal(10, 2)
   netSalary          Decimal  @db.Decimal(10, 2)
   paidAt             DateTime @default(now())
   createdAt          DateTime @default(now())
@@ -329,6 +331,20 @@ model DriverVehicleExpense {
 
   @@index([driverId, expenseDate])
   @@map("driver_vehicle_expenses")
+}
+
+model DriverMiscDeduction {
+  id           String   @id @default(cuid())
+  driverId     String
+  deductionDate DateTime @db.Date
+  amount       Decimal  @db.Decimal(10, 2)
+  notes        String?
+  createdAt    DateTime @default(now())
+
+  driver Driver @relation(fields: [driverId], references: [id], onDelete: Cascade)
+
+  @@index([driverId, deductionDate])
+  @@map("driver_misc_deductions")
 }
 
 model Trip {
