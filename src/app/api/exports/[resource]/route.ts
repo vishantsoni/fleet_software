@@ -211,7 +211,7 @@ export async function GET(request: NextRequest, { params }: { params: { resource
           tripType: trip.tripType,
           narration: trip.narration,
         }
-      })))
+      }))
     }
 
 if (params.resource === 'expenses') {
