@@ -8,6 +8,7 @@ import { z } from 'zod'
 const AdvanceSchema = z.object({
   amount: z.coerce.number().positive().multipleOf(0.01),
   advanceDate: z.coerce.date(),
+  bankAccountId: z.string().optional().nullable(),
   notes: z.string().trim().max(500).optional().nullable(),
 })
 
@@ -90,6 +91,7 @@ export async function getStaffSalarySummary(staffId: string, monthValue: string)
     prisma.staffAdvance.findMany({
       where: { staffId, advanceDate: { gte: period.start, lt: period.end } },
       orderBy: { advanceDate: 'desc' },
+      include: { bankAccount: { select: { id: true, bankName: true, accountNumber: true } } },
     }),
     prisma.staffAttendance.findMany({
       where: { staffId, attendanceDate: { gte: period.start, lt: period.end } },
@@ -136,7 +138,14 @@ export async function getStaffSalarySummary(staffId: string, monthValue: string)
   return {
     staff: { ...driver, baseSalary: Number(driver.baseSalary) },
     month: monthValue,
-    advances: monthAdvances.map((advance) => ({ ...advance, amount: Number(advance.amount) })),
+    advances: monthAdvances.map((advance) => ({
+      ...advance,
+      amount: Number(advance.amount),
+      bankAccountId: advance.bankAccountId ?? null,
+      bankAccount: advance.bankAccount
+        ? { id: advance.bankAccount.id, bankName: advance.bankAccount.bankName, accountNumber: advance.bankAccount.accountNumber }
+        : null,
+    })),
     attendance,
     absentDays,
     absenceDeduction: Number(absenceDeduction),
@@ -183,7 +192,7 @@ export async function addstaffAdvance(staffId: string, input: unknown, monthValu
     await ensureSalaryMonthEditable(transaction, staffId, period)
 
     await transaction.staffAdvance.create({
-      data: { staffId, ...data },
+      data: { staffId, amount: data.amount, advanceDate: data.advanceDate, bankAccountId: data.bankAccountId ?? null, notes: data.notes },
     })
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
   revalidatePath(`/staff/${staffId}`)

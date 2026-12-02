@@ -136,6 +136,7 @@ export const MaintenanceJobSchema = z.object({
   labourCost: z.number().nonnegative().default(0),
   totalCost: z.number().nonnegative().optional(),
   description: z.string().max(1000).optional().nullable(),
+  invoiceUrl: z.string().max(2048).optional().nullable(),
 })
 
 export const CreateMaintenanceJobSchema = MaintenanceJobSchema

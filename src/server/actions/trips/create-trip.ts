@@ -132,17 +132,19 @@ export async function listTrips(filters: {
   vehicleId?: string
   driverId?: string
   status?: string
+  tripType?: string
   startDate?: string
   endDate?: string
 }) {
   try {
-    const { page = 1, limit = 20, vehicleId, driverId, status, startDate, endDate } = filters
+    const { page = 1, limit = 20, vehicleId, driverId, status, tripType, startDate, endDate } = filters
 
     const where: any = {}
 
     if (vehicleId) where.vehicleId = vehicleId
     if (driverId) where.driverId = driverId
     if (status) where.status = status
+    if (tripType) where.tripType = tripType
 
     if (startDate || endDate) {
       where.tripDate = {}

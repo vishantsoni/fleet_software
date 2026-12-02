@@ -66,6 +66,7 @@ export default async function EditMaintenanceJobPage({ params }: EditMaintenance
             partsCost: Number(job.partsCost),
             labourCost: Number(job.labourCost),
             description: job.description,
+            invoiceUrl: job.invoiceUrl,
           }}
           vehicles={vehiclesResult.vehicles.map((vehicle) => ({
             id: vehicle.id,

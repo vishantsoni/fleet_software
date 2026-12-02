@@ -37,15 +37,16 @@ export interface MaintenanceJobRow {
   labourCost: number
   totalCost: number
   description?: string | null
-   vehicle?: {
-     id: string
-     vehicleNo: string
-     makeModel: string
-   }
-   driver?: {
-     id: string
-     fullName: string
-   } | null
+  invoiceUrl?: string | null
+  vehicle?: {
+    id: string
+    vehicleNo: string
+    makeModel: string
+  }
+  driver?: {
+    id: string
+    fullName: string
+  } | null
   workshop?: {
     id: string
     name: string
@@ -138,6 +139,25 @@ export function MaintenanceTable({ data, total = 0, page = 1 }: MaintenanceTable
           {formatCurrency(Number(row.getValue<number>('totalCost')))}
         </span>
       ),
+    },
+    {
+      accessorKey: 'invoiceUrl',
+      header: 'Invoice',
+      cell: ({ row }) => {
+        const url = row.getValue<string | null>('invoiceUrl')
+        return url ? (
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-blue-600 hover:underline text-sm"
+          >
+            View
+          </a>
+        ) : (
+          <span className="text-muted-foreground">-</span>
+        )
+      },
     },
     {
       id: 'actions',
@@ -274,6 +294,18 @@ export function MaintenanceTable({ data, total = 0, page = 1 }: MaintenanceTable
                 {job.description && (
                   <div className="col-span-2">
                     <span className="text-muted-foreground">Description:</span> {job.description}
+                  </div>
+                )}
+                {job.invoiceUrl && (
+                  <div className="col-span-2">
+                    <a
+                      href={job.invoiceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-blue-600 hover:underline text-sm"
+                    >
+                      View Invoice
+                    </a>
                   </div>
                 )}
               </div>

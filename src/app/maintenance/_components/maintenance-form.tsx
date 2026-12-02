@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/select'
 import { SearchableSelect } from '@/components/ui/searchable-select'
 import { useToast } from '@/components/ui/toast'
+import { uploadBill } from '@/lib/upload-bill'
 
 interface DriverOption {
   id: string
@@ -41,6 +42,7 @@ interface MaintenanceFormProps {
     partsCost: number
     labourCost: number
     description?: string | null
+    invoiceUrl?: string | null
   }
   onSuccess?: () => void
 }
@@ -55,6 +57,7 @@ interface MaintenanceFormState {
   partsCost: number
   labourCost: number
   description: string
+  invoiceUrl: string | null
 }
 
 const initialFormState: MaintenanceFormState = {
@@ -67,6 +70,7 @@ const initialFormState: MaintenanceFormState = {
   partsCost: 0,
   labourCost: 0,
   description: '',
+  invoiceUrl: null,
 }
 
 export function MaintenanceForm({ vehicles, workshops, drivers, job, onSuccess }: MaintenanceFormProps) {
@@ -74,6 +78,7 @@ export function MaintenanceForm({ vehicles, workshops, drivers, job, onSuccess }
   const { toast } = useToast()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const [invoiceFile, setInvoiceFile] = useState<File | null>(null)
   const [formData, setFormData] = useState<MaintenanceFormState>(() =>
     job
       ? {
@@ -86,6 +91,7 @@ export function MaintenanceForm({ vehicles, workshops, drivers, job, onSuccess }
           partsCost: job.partsCost,
           labourCost: job.labourCost,
           description: job.description || '',
+          invoiceUrl: job.invoiceUrl || null,
         }
       : initialFormState
   )
@@ -95,6 +101,20 @@ export function MaintenanceForm({ vehicles, workshops, drivers, job, onSuccess }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+
+    let invoiceUrl = formData.invoiceUrl
+    if (invoiceFile) {
+      try {
+        invoiceUrl = await uploadBill(invoiceFile)
+      } catch (err) {
+        toast({
+          title: 'Error',
+          description: err instanceof Error ? err.message : 'Failed to upload invoice',
+          variant: 'destructive',
+        })
+        return
+      }
+    }
 
     const payload = {
       jobDate: new Date(formData.jobDate),
@@ -106,6 +126,7 @@ export function MaintenanceForm({ vehicles, workshops, drivers, job, onSuccess }
       partsCost: formData.partsCost,
       labourCost: formData.labourCost,
       description: formData.description || null,
+      invoiceUrl,
     }
 
     try {
@@ -312,6 +333,24 @@ export function MaintenanceForm({ vehicles, workshops, drivers, job, onSuccess }
             className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           />
           {errors.description && <p className="text-sm text-red-600">{errors.description}</p>}
+        </div>
+
+        <div className="space-y-2 md:col-span-2">
+          <Label htmlFor="invoiceFile">Invoice (optional)</Label>
+          <Input
+            id="invoiceFile"
+            type="file"
+            accept=".pdf,.jpeg,.jpg,.png,application/pdf,image/jpeg,image/png"
+            onChange={(e) => setInvoiceFile(e.target.files?.[0] || null)}
+            disabled={isSubmitting}
+          />
+          <p className="text-sm text-muted-foreground">PDF or image (JPG, PNG), maximum 10 MB.</p>
+          {invoiceFile && <p className="text-sm">{invoiceFile.name}</p>}
+          {!invoiceFile && formData.invoiceUrl && (
+            <a className="text-sm underline" href={formData.invoiceUrl} target="_blank" rel="noreferrer">
+              View current invoice
+            </a>
+          )}
         </div>
       </div>
 

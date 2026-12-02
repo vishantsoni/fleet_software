@@ -1,13 +1,19 @@
 import { Suspense } from 'react'
 import { listTrips } from '@/server/actions/trips'
 import { TripTable } from './_components/trip-table'
+import { TripFilters } from './_components/trip-filters'
 import { Button } from '@/components/ui/button'
 import { Plus } from 'lucide-react'
 import Link from 'next/link'
 import { ExportExcelButton } from '@/components/export-excel-button'
 
 interface TripsPageProps {
-  searchParams: Promise<{ page?: string }>
+  searchParams: Promise<{
+    page?: string
+    startDate?: string
+    endDate?: string
+    tripType?: string
+  }>
 }
 
 export default function TripsPage({ searchParams }: TripsPageProps) {
@@ -29,6 +35,8 @@ export default function TripsPage({ searchParams }: TripsPageProps) {
         </div>
       </div>
 
+      <TripFilters />
+
       <Suspense fallback={<div>Loading trips...</div>}>
         <TripsContent searchParams={searchParams} />
       </Suspense>
@@ -40,7 +48,13 @@ async function TripsContent({ searchParams }: TripsPageProps) {
   const params = await searchParams
   const requestedPage = Number(params.page)
   const page = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1
-  const result = await listTrips({ page, limit: 10 })
+  const result = await listTrips({
+    page,
+    limit: 10,
+    startDate: params.startDate,
+    endDate: params.endDate,
+    tripType: params.tripType,
+  })
 
   if (!('trips' in result) || !Array.isArray(result.trips) || typeof result.total !== 'number') {
     return (
@@ -55,7 +69,13 @@ async function TripsContent({ searchParams }: TripsPageProps) {
   let tripsResult = result.trips
 
   if (currentPage !== page && totalPages > 0) {
-    const pageResult = await listTrips({ page: currentPage, limit: 10 })
+    const pageResult = await listTrips({
+      page: currentPage,
+      limit: 10,
+      startDate: params.startDate,
+      endDate: params.endDate,
+      tripType: params.tripType,
+    })
     if (!('trips' in pageResult) || !Array.isArray(pageResult.trips)) {
       return (
         <div className="text-red-600">

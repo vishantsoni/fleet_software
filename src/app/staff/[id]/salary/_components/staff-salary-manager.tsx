@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { listBankAccountsAction } from '@/server/actions/finance'
 import { useToast } from '@/components/ui/toast'
 
 interface SalaryPayment {
@@ -39,6 +41,8 @@ interface Advance {
   id: string
   amount: number
   advanceDate: string
+  bankAccountId?: string | null
+  bankAccount?: { id: string; bankName: string; accountNumber: string } | null
   notes: string | null
 }
 
@@ -86,6 +90,8 @@ export function StaffSalaryManager({ staffId, staffName, baseSalary }: StaffSala
   const [notes, setNotes] = useState('')
   const [expenseAmount, setExpenseAmount] = useState('')
   const [expenseNotes, setExpenseNotes] = useState('')
+  const [bankAccounts, setBankAccounts] = useState<{ id: string; bankName: string; accountNumber: string; isActive: boolean }[]>([])
+  const [advanceBankAccountId, setAdvanceBankAccountId] = useState('')
   const [summary, setSummary] = useState<SalarySummary | null>(null)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
@@ -110,6 +116,14 @@ export function StaffSalaryManager({ staffId, staffName, baseSalary }: StaffSala
   useEffect(() => {
     loadSummary()
   }, [loadSummary])
+
+  useEffect(() => {
+    listBankAccountsAction(true)
+      .then((accounts) => setBankAccounts(accounts))
+      .catch(() => {
+        // Silently fail - bank list will be empty
+      })
+  }, [])
 
   const submitAction = async (payload: Record<string, unknown>, successTitle: string) => {
     setSubmitting(true)
@@ -139,12 +153,13 @@ export function StaffSalaryManager({ staffId, staffName, baseSalary }: StaffSala
   const addAdvance = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const saved = await submitAction(
-      { action: 'add-advance', amount: Number(amount), advanceDate, notes: notes.trim() || null },
+      { action: 'add-advance', amount: Number(amount), advanceDate, bankAccountId: advanceBankAccountId || null, notes: notes.trim() || null },
       'Advance recorded'
     )
     if (saved) {
       setAmount('')
       setNotes('')
+      setAdvanceBankAccountId('')
     }
   }
 
@@ -314,6 +329,7 @@ export function StaffSalaryManager({ staffId, staffName, baseSalary }: StaffSala
                     <tr className="border-b text-left">
                       <th className="p-2 font-medium">Date</th>
                       <th className="p-2 font-medium">Reason / Note</th>
+                      <th className="p-2 font-medium">Bank Account</th>
                       <th className="p-2 text-right font-medium">Amount</th>
                     </tr>
                   </thead>
@@ -322,6 +338,11 @@ export function StaffSalaryManager({ staffId, staffName, baseSalary }: StaffSala
                       <tr key={advance.id} className="border-b last:border-0">
                         <td className="p-2">{formatDate(advance.advanceDate)}</td>
                         <td className="p-2">{advance.notes || '—'}</td>
+                        <td className="p-2">
+                          {advance.bankAccount
+                            ? `${advance.bankAccount.bankName} - ${advance.bankAccount.accountNumber}`
+                            : '—'}
+                        </td>
                         <td className="p-2 text-right">{money(advance.amount)}</td>
                       </tr>
                     ))}
@@ -362,6 +383,26 @@ export function StaffSalaryManager({ staffId, staffName, baseSalary }: StaffSala
                   onChange={(event) => setAdvanceDate(event.target.value)}
                   disabled={submitting || !!summary?.salaryPayment}
                 />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="advanceBankAccountId">Bank Account</Label>
+                <Select
+                  value={advanceBankAccountId || 'none'}
+                  onValueChange={(value) => setAdvanceBankAccountId(value === 'none' ? '' : value)}
+                  disabled={submitting || !!summary?.salaryPayment}
+                >
+                  <SelectTrigger id="advanceBankAccountId">
+                    <SelectValue placeholder="Select bank account" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Not selected</SelectItem>
+                    {bankAccounts.map((account) => (
+                      <SelectItem key={account.id} value={account.id}>
+                        {account.bankName} - {account.accountNumber}{account.isActive ? '' : ' (Inactive)'}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="advanceNotes">Note (optional)</Label>
