@@ -21,6 +21,7 @@ export async function createMaintenanceJobAction(input: z.infer<typeof CreateMai
       include: {
         vehicle: true,
         workshop: true,
+        driver: true,
       },
     })
 
@@ -51,6 +52,7 @@ export async function updateMaintenanceJobAction(id: string, input: z.infer<type
       include: {
         vehicle: true,
         workshop: true,
+        driver: true,
       },
     })
 
@@ -114,6 +116,7 @@ export async function listMaintenanceJobsAction(filters: {
         include: {
           vehicle: true,
           workshop: true,
+          driver: true,
         },
       }),
       prisma.maintenanceJob.count({ where }),
@@ -142,6 +145,7 @@ export async function getMaintenanceJobAction(id: string) {
       include: {
         vehicle: true,
         workshop: true,
+        driver: true,
       },
     })
 

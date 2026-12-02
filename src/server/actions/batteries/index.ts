@@ -8,7 +8,7 @@ export async function fitBattery(input: unknown) {
   const data = BatterySchema.parse(input)
   const battery = await prisma.battery.create({
     data,
-    include: { vehicle: true },
+    include: { vehicle: true, driver: true },
   })
   revalidatePath('/batteries')
   revalidatePath('/dashboard')
@@ -20,7 +20,7 @@ export async function updateBattery(id: string, input: unknown) {
   const battery = await prisma.battery.update({
     where: { id },
     data,
-    include: { vehicle: true },
+    include: { vehicle: true, driver: true },
   })
   revalidatePath('/batteries')
   revalidatePath('/dashboard')
@@ -28,12 +28,12 @@ export async function updateBattery(id: string, input: unknown) {
 }
 
 export async function removeBattery(id: string, removalOdometer: number) {
-  const battery = await prisma.battery.findUnique({ where: { id }, include: { vehicle: true } })
+  const battery = await prisma.battery.findUnique({ where: { id }, include: { vehicle: true, driver: true } })
   if (!battery) throw new Error('Battery not found')
   const updated = await prisma.battery.update({
     where: { id },
     data: { status: 'REMOVED', removalOdometer },
-    include: { vehicle: true },
+    include: { vehicle: true, driver: true },
   })
   revalidatePath('/batteries')
   return updated
@@ -43,7 +43,7 @@ export async function scrapBattery(id: string) {
   const battery = await prisma.battery.update({
     where: { id },
     data: { status: 'SCRAPPED' },
-    include: { vehicle: true },
+    include: { vehicle: true, driver: true },
   })
   revalidatePath('/batteries')
   return battery
@@ -56,14 +56,14 @@ export async function listBatteries(filters: { page?: number; limit?: number; ve
   if (status) where.status = status
   if (brand) where.brand = { contains: brand, mode: 'insensitive' }
   const [batteries, total] = await Promise.all([
-    prisma.battery.findMany({ where, skip: (page - 1) * limit, take: limit, orderBy: { purchaseDate: 'desc' }, include: { vehicle: true } }),
+    prisma.battery.findMany({ where, skip: (page - 1) * limit, take: limit, orderBy: { purchaseDate: 'desc' }, include: { vehicle: true, driver: true } }),
     prisma.battery.count({ where }),
   ])
   return { batteries, total, page, limit, totalPages: Math.ceil(total / limit) }
 }
 
 export async function getBattery(id: string) {
-  const battery = await prisma.battery.findUnique({ where: { id }, include: { vehicle: true } })
+  const battery = await prisma.battery.findUnique({ where: { id }, include: { vehicle: true, driver: true } })
   if (!battery) throw new Error('Battery not found')
   return battery
 }

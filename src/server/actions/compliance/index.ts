@@ -213,6 +213,29 @@ export async function listVehicleDocuments(filters: {
   }
 }
 
+export async function deleteDriverDocument(id: string) {
+  const document = await prisma.driverDocument.findUnique({ where: { id } })
+  if (!document) throw new Error('Document not found')
+
+  await prisma.driverDocument.delete({ where: { id } })
+
+  if (document.fileUrl) {
+    const filename = document.fileUrl.split('/').pop()
+    if (filename) {
+      const uploadDirectory = path.join(process.env.DOCUMENT_UPLOAD_DIR || path.join(process.cwd(), 'uploads'), 'driver-documents')
+      const { rm } = await import('fs/promises')
+      try {
+        await rm(path.join(uploadDirectory, filename), { force: true })
+      } catch {}
+    }
+  }
+
+  revalidatePath('/compliance')
+  revalidatePath(`/drivers/${document.driverId}`)
+
+  return { success: true }
+}
+
 export async function listDriverDocuments(filters: {
   driverId?: string
   documentType?: string

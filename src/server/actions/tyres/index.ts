@@ -12,6 +12,7 @@ export async function fitTyre(input: z.infer<typeof CreateTyreSchema>) {
     data: validated,
     include: {
       vehicle: true,
+      driver: true,
     },
   })
 
@@ -29,6 +30,7 @@ export async function updateTyre(id: string, input: z.infer<typeof UpdateTyreSch
     data: validated,
     include: {
       vehicle: true,
+      driver: true,
     },
   })
 
@@ -41,7 +43,7 @@ export async function updateTyre(id: string, input: z.infer<typeof UpdateTyreSch
 export async function removeTyre(id: string, removalOdometer: number) {
   const tyre = await prisma.tyre.findUnique({
     where: { id },
-    include: { vehicle: true },
+    include: { vehicle: true, driver: true },
   })
 
   if (!tyre) {
@@ -52,7 +54,7 @@ export async function removeTyre(id: string, removalOdometer: number) {
     throw new Error('Removal odometer must be greater than fitted odometer')
   }
 
-  const costPerKm = tyre.purchaseCost / (removalOdometer - tyre.fittedOdometer)
+  const costPerKm = Number(tyre.purchaseCost) / (removalOdometer - tyre.fittedOdometer)
 
   const updated = await prisma.tyre.update({
     where: { id },
@@ -63,6 +65,7 @@ export async function removeTyre(id: string, removalOdometer: number) {
     },
     include: {
       vehicle: true,
+      driver: true,
     },
   })
 
@@ -79,6 +82,7 @@ export async function scrapTyre(id: string) {
     },
     include: {
       vehicle: true,
+      driver: true,
     },
   })
 
@@ -124,6 +128,7 @@ export async function listTyres(filters: {
       orderBy: { purchaseDate: 'desc' },
       include: {
         vehicle: true,
+        driver: true,
         bankAccount: { select: { id: true, bankName: true, accountNumber: true } },
       },
     }),
@@ -144,6 +149,7 @@ export async function getTyre(id: string) {
     where: { id },
     include: {
       vehicle: true,
+      driver: true,
     },
   })
 

@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { ArrowLeft, FileText, CheckCircle, AlertTriangle, XCircle } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { WhatsAppDocumentShare } from '@/app/_components/whatsapp-document-share'
+import { DeleteDriverDocumentButton } from '@/app/drivers/_components/delete-driver-document-button'
 
 interface DriverDocumentsPageProps {
   params: Promise<{ id: string }>
@@ -106,6 +107,7 @@ async function DriverDocuments({ id }: { id: string }) {
                         View document
                       </a>
                     )}
+                    <DeleteDriverDocumentButton documentId={doc.id} />
                     <div>
                       <p className="text-sm font-medium text-muted-foreground">Issued</p>
                       <p className="font-medium">{formatDate(doc.issueDate)}</p>

@@ -1,6 +1,7 @@
 import { Button } from '@/components/ui/button'
 import { formatCurrency, formatDate } from '@/server/utils/formatters'
-import {  Pencil } from 'lucide-react'
+import { deleteExpenseAction } from '@/server/actions/finance'
+import { Trash2, Pencil } from 'lucide-react'
 import Link from 'next/link'
 
 interface ExpenseRow {
@@ -61,11 +62,16 @@ export function ExpenseTable({ expenses }: { expenses: ExpenseRow[] }) {
                 <td className="p-3">{expense.remark || '-'}</td>
                 <td className="p-3 text-right">{expense.cngRate == null ? '-' : formatCurrency(expense.cngRate)}</td>
                 <td className="p-3 text-right">{expense.quantityKg ?? '-'}</td>
-                <td className="p-3 text-right">                  
-                  <Button variant="ghost" size="icon" asChild>
-                    <Link href={`/expenses/${expense.id}/edit`}><Pencil /></Link>
-                  </Button>
-                </td>                
+                <td className="p-3 text-right">
+                  <div className="flex justify-end gap-1">
+                    <Button variant="ghost" size="icon" asChild>
+                      <Link href={`/expenses/${expense.id}/edit`}><Pencil /></Link>
+                    </Button>
+                    <form action={deleteExpenseAction.bind(null, expense.id)}>
+                      <Button variant="ghost" size="icon" type="submit"><Trash2 /></Button>
+                    </form>
+                  </div>
+                </td> 
               </tr>
             ))}
           </tbody>

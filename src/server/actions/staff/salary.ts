@@ -317,3 +317,30 @@ export async function settleStaffSalary(staffId: string, monthValue: string) {
   revalidatePath(`/staff/${staffId}/salary`)
 }
 
+
+export async function deleteStaffSalaryPayment(staffId: string, monthValue: string) {
+  const period = parseSalaryMonth(monthValue)
+
+  await prisma.$transaction(async (transaction) => {
+    const payment = await transaction.staffSalaryPayment.findUnique({
+      where: { staffId_salaryYear_salaryMonth: { staffId, salaryYear: period.year, salaryMonth: period.month } },
+    })
+    if (!payment) throw new Error('Paid salary not found.')
+
+    await transaction.staffSalaryPayment.delete({ where: { id: payment.id } })
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
+
+  revalidatePath(/staff/)
+  revalidatePath(/staff//salary)
+}
+
+export async function deleteStaffVehicleExpense(staffId: string, expenseId: string, monthValue: string) {
+  const period = parseSalaryMonth(monthValue)
+  await prisma.$transaction(async (transaction) => {
+    await ensureSalaryMonthEditable(transaction, staffId, period)
+    const existing = await transaction.staffVehicleExpense.findFirst({ where: { id: expenseId, staffId }, select: { id: true } })
+    if (!existing) throw new Error('Expense not found.')
+    await transaction.staffVehicleExpense.delete({ where: { id: expenseId } })
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
+  revalidatePath(/staff//salary)
+}

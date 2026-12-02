@@ -20,24 +20,21 @@ import {
 import { SearchableSelect } from '@/components/ui/searchable-select'
 import { useToast } from '@/components/ui/toast'
 
-interface VehicleOption {
+interface DriverOption {
   id: string
-  vehicleNo: string
-  makeModel: string
-}
-
-interface WorkshopOption {
-  id: string
-  name: string
+  fullName: string
+  licenseNumber: string
 }
 
 interface MaintenanceFormProps {
   vehicles: VehicleOption[]
   workshops: WorkshopOption[]
+  drivers: DriverOption[]
   job?: {
     id: string
     jobDate: string | Date
     vehicleId: string
+    driverId?: string | null
     odometerAtService: number
     jobType: 'PREVENTATIVE' | 'BREAKDOWN'
     workshopId?: string | null
@@ -51,6 +48,7 @@ interface MaintenanceFormProps {
 interface MaintenanceFormState {
   jobDate: string
   vehicleId: string
+  driverId: string
   odometerAtService: number
   jobType: 'PREVENTATIVE' | 'BREAKDOWN'
   workshopId: string
@@ -62,6 +60,7 @@ interface MaintenanceFormState {
 const initialFormState: MaintenanceFormState = {
   jobDate: new Date().toISOString().split('T')[0],
   vehicleId: '',
+  driverId: '',
   odometerAtService: 0,
   jobType: 'PREVENTATIVE',
   workshopId: '',
@@ -70,7 +69,7 @@ const initialFormState: MaintenanceFormState = {
   description: '',
 }
 
-export function MaintenanceForm({ vehicles, workshops, job, onSuccess }: MaintenanceFormProps) {
+export function MaintenanceForm({ vehicles, workshops, drivers, job, onSuccess }: MaintenanceFormProps) {
   const router = useRouter()
   const { toast } = useToast()
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -80,6 +79,7 @@ export function MaintenanceForm({ vehicles, workshops, job, onSuccess }: Mainten
       ? {
           jobDate: new Date(job.jobDate).toISOString().split('T')[0],
           vehicleId: job.vehicleId,
+          driverId: job.driverId || '',
           odometerAtService: job.odometerAtService,
           jobType: job.jobType,
           workshopId: job.workshopId || '',
@@ -99,6 +99,7 @@ export function MaintenanceForm({ vehicles, workshops, job, onSuccess }: Mainten
     const payload = {
       jobDate: new Date(formData.jobDate),
       vehicleId: formData.vehicleId,
+      driverId: formData.driverId || null,
       odometerAtService: formData.odometerAtService,
       jobType: formData.jobType,
       workshopId: formData.workshopId || null,
@@ -177,6 +178,27 @@ export function MaintenanceForm({ vehicles, workshops, job, onSuccess }: Mainten
             }))}
           />
           {errors.vehicleId && <p className="text-sm text-red-600">{errors.vehicleId}</p>}
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="driverId">Driver (optional)</Label>
+          <SearchableSelect
+            id="driverId"
+            value={formData.driverId || 'none'}
+            onChange={(value) => setFormData({ ...formData, driverId: value === 'none' ? '' : value })}
+            placeholder="Select driver"
+            searchPlaceholder="Search driver..."
+            emptyMessage="No drivers found"
+            options={[
+              { value: 'none', label: 'Not selected' },
+              ...drivers.map((driver) => ({
+                value: driver.id,
+                label: driver.fullName,
+                hint: driver.licenseNumber,
+              })),
+            ]}
+          />
+          {errors.driverId && <p className="text-sm text-red-600">{errors.driverId}</p>}
         </div>
 
         <div className="space-y-2">

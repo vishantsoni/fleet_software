@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label'
 import { DatePicker } from '@/components/ui/date-picker'
 import { SearchableSelect } from '@/components/ui/searchable-select'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { listVehiclesAction } from '@/server/actions/vehicles'
+import { listVehiclesAction, listDriversAction } from '@/server/actions'
 import { useToast } from '@/components/ui/toast'
 import { uploadBill } from '@/lib/upload-bill'
 
@@ -16,32 +16,40 @@ interface BatteryFormProps { battery?: any; onClose: () => void; onSuccess: () =
 export function BatteryForm({ battery, onClose, onSuccess }: BatteryFormProps) {
   const [loading, setLoading] = useState(false)
   const [vehicles, setVehicles] = useState<any[]>([])
+  const [drivers, setDrivers] = useState<any[]>([])
   const { toast } = useToast()
   const [formData, setFormData] = useState({
     vehicleId: battery?.vehicleId || '',
+    driverId: battery?.driverId || '',
     brand: battery?.brand || '',
     vendorName: battery?.vendorName || '',
     batteryType: battery?.batteryType || '',
     model: battery?.model || '',
     serialNumber: battery?.serialNumber || '',
     purchaseDate: battery?.purchaseDate ? new Date(battery.purchaseDate).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
-    purchaseCost: battery?.purchaseCost || 0,
-    warrantyMonths: battery?.warrantyMonths || 0,
-    fittedOdometer: battery?.fittedOdometer || 0,
+    purchaseCost: parseFloat(battery?.purchaseCost) || 0,
+    warrantyMonths: parseInt(battery?.warrantyMonths) || 0,
+    fittedOdometer: parseInt(battery?.fittedOdometer) || 0,
     billUrl: battery?.billUrl || null,
   })
   const [billFile, setBillFile] = useState<File | null>(null)
 
   useEffect(() => {
-    async function fetchVehicles() {
+    async function fetchData() {
       try {
-        const result = await listVehiclesAction(1, 1000, '', '', 'ACTIVE')
-        if (result.success && 'vehicles' in result) {
-          setVehicles(result.vehicles.map((v: any) => ({ id: v.id, vehicleNo: v.vehicleNo, makeModel: v.makeModel })))
+        const [vehiclesResult, driversResult] = await Promise.all([
+          listVehiclesAction(1, 1000, '', '', 'ACTIVE'),
+          listDriversAction(1, 1000, '', 'ACTIVE'),
+        ])
+        if (vehiclesResult.success && 'vehicles' in vehiclesResult) {
+          setVehicles(vehiclesResult.vehicles.map((v: any) => ({ id: v.id, vehicleNo: v.vehicleNo, makeModel: v.makeModel })))
+        }
+        if (driversResult.success && 'drivers' in driversResult) {
+          setDrivers(driversResult.drivers)
         }
       } catch {}
     }
-    fetchVehicles()
+    fetchData()
   }, [])
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -51,7 +59,7 @@ export function BatteryForm({ battery, onClose, onSuccess }: BatteryFormProps) {
       const billUrl = billFile ? await uploadBill(billFile) : formData.billUrl
       const url = battery ? `/api/batteries/${battery.id}` : '/api/batteries'
       const method = battery ? 'PUT' : 'POST'
-      const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...formData, billUrl }) })
+      const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...formData, billUrl, driverId: formData.driverId || null }) })
       if (!res.ok) { const err = await res.json(); throw new Error(err.error || 'Failed to save battery') }
       toast({ title: battery ? 'Battery updated' : 'Battery fitted', description: 'Successfully saved' })
       onSuccess()
@@ -82,6 +90,25 @@ export function BatteryForm({ battery, onClose, onSuccess }: BatteryFormProps) {
                   label: v.vehicleNo,
                   hint: v.makeModel,
                 }))}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Driver</Label>
+              <SearchableSelect
+                value={formData.driverId || 'none'}
+                onChange={(v) => handleChange('driverId', v === 'none' ? '' : v)}
+                placeholder="Select driver"
+                searchPlaceholder="Search driver..."
+                emptyMessage="No drivers found"
+                disabled={loading}
+                options={[
+                  { value: 'none', label: 'Not selected' },
+                  ...drivers.map((d: any) => ({
+                    value: d.id,
+                    label: d.fullName,
+                    hint: d.licenseNumber,
+                  })),
+                ]}
               />
             </div>
             <div className="space-y-2">

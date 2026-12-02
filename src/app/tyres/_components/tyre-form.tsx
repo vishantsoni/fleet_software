@@ -19,7 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { listVehiclesAction } from '@/server/actions/vehicles'
+import { listVehiclesAction, listDriversAction } from '@/server/actions'
 import { listBankAccountsAction } from '@/server/actions/finance'
 import { useToast } from '@/components/ui/toast'
 import { uploadBill } from '@/lib/upload-bill'
@@ -45,11 +45,13 @@ interface TyreFormProps {
 export function TyreForm({ tyre, onClose, onSuccess }: TyreFormProps) {
   const [loading, setLoading] = useState(false)
   const [vehicles, setVehicles] = useState<VehicleOption[]>([])
+  const [drivers, setDrivers] = useState<{ id: string; fullName: string; licenseNumber: string }[]>([])
   const [bankAccounts, setBankAccounts] = useState<{ id: string; bankName: string; accountNumber: string; isActive: boolean }[]>([])
   const { toast } = useToast()
 
   const [formData, setFormData] = useState({
     vehicleId: tyre?.vehicleId || '',
+    driverId: tyre?.driverId || '',
     axlePosition: tyre?.axlePosition || '',
     brand: tyre?.brand || '',
     size: tyre?.size || '',
@@ -58,9 +60,9 @@ export function TyreForm({ tyre, onClose, onSuccess }: TyreFormProps) {
     purchaseDate: tyre?.purchaseDate
       ? new Date(tyre.purchaseDate).toISOString().split('T')[0]
       : new Date().toISOString().split('T')[0],
-    purchaseCost: tyre?.purchaseCost || 0,
+    purchaseCost: parseFloat(tyre?.purchaseCost) || 0,
     billUrl: tyre?.billUrl || null,
-    fittedOdometer: tyre?.fittedOdometer || 0,
+    fittedOdometer: parseInt(tyre?.fittedOdometer) || 0,
   })
 
   const [billFile, setBillFile] = useState<File | null>(null)
@@ -86,23 +88,29 @@ export function TyreForm({ tyre, onClose, onSuccess }: TyreFormProps) {
   }, [tyre])
 
   useEffect(() => {
-    async function fetchVehicles() {
+    async function fetchData() {
       try {
-        const result = await listVehiclesAction(1, 1000, '', '', 'ACTIVE')
-        if (result.success && 'vehicles' in result) {
+        const [vehiclesResult, driversResult] = await Promise.all([
+          listVehiclesAction(1, 1000, '', '', 'ACTIVE'),
+          listDriversAction(1, 1000, '', 'ACTIVE'),
+        ])
+        if (vehiclesResult.success && 'vehicles' in vehiclesResult) {
           setVehicles(
-            result.vehicles.map((v) => ({
+            vehiclesResult.vehicles.map((v) => ({
               id: v.id,
               vehicleNo: v.vehicleNo,
               makeModel: v.makeModel,
             }))
           )
         }
+        if (driversResult.success && 'drivers' in driversResult) {
+          setDrivers(driversResult.drivers)
+        }
       } catch {
         // Silently fail - vehicles will be empty
       }
     }
-    fetchVehicles()
+    fetchData()
     listBankAccountsAction(true)
       .then((accounts) => setBankAccounts(accounts))
       .catch(() => {
@@ -143,6 +151,7 @@ export function TyreForm({ tyre, onClose, onSuccess }: TyreFormProps) {
       const billUrl = billFile ? await uploadBill(billFile) : formData.billUrl
       const payload = {
         vehicleId: formData.vehicleId,
+        driverId: formData.driverId || null,
         axlePosition: formData.axlePosition,
         brand: formData.brand,
         size: formData.size,
@@ -213,6 +222,30 @@ export function TyreForm({ tyre, onClose, onSuccess }: TyreFormProps) {
               {errors.vehicleId && <p className="text-sm text-destructive">{errors.vehicleId}</p>}
             </div>
 
+            <div className="space-y-2">
+              <Label htmlFor="driverId">Driver (optional)</Label>
+              <SearchableSelect
+                id="driverId"
+                value={formData.driverId || 'none'}
+                onChange={(value) => handleChange('driverId', value === 'none' ? '' : value)}
+                placeholder="Select driver"
+                searchPlaceholder="Search driver..."
+                emptyMessage="No drivers found"
+                disabled={loading}
+                options={[
+                  { value: 'none', label: 'Not selected' },
+                  ...drivers.map((driver) => ({
+                    value: driver.id,
+                    label: driver.fullName,
+                    hint: driver.licenseNumber,
+                  })),
+                ]}
+              />
+              {errors.driverId && <p className="text-sm text-destructive">{errors.driverId}</p>}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="axlePosition">Axle Position *</Label>
               <Select value={formData.axlePosition} onValueChange={(value) => handleChange('axlePosition', value)} disabled={loading}>

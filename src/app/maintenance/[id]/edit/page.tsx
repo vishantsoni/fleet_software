@@ -1,5 +1,5 @@
 import { MaintenanceForm } from '../../_components/maintenance-form'
-import { listVehiclesAction } from '@/server/actions/vehicles'
+import { listVehiclesAction, listDriversAction } from '@/server/actions'
 import { getMaintenanceJobAction } from '@/server/actions/maintenance'
 import prisma from '@/lib/prisma'
 
@@ -10,13 +10,14 @@ interface EditMaintenanceJobPageProps {
 export default async function EditMaintenanceJobPage({ params }: EditMaintenanceJobPageProps) {
   const { id } = await params
 
-  const [vehiclesResult, workshops, jobResult] = await Promise.all([
+  const [vehiclesResult, workshops, jobResult, driversResult] = await Promise.all([
     listVehiclesAction(1, 1000, '', '', 'ACTIVE'),
     prisma.workshop.findMany({
       orderBy: { name: 'asc' },
       select: { id: true, name: true },
     }),
     getMaintenanceJobAction(id),
+    listDriversAction(1, 1000, '', 'ACTIVE'),
   ])
 
   if (!jobResult.success || !jobResult.data) {
@@ -58,6 +59,7 @@ export default async function EditMaintenanceJobPage({ params }: EditMaintenance
             id: job.id,
             jobDate: job.jobDate,
             vehicleId: job.vehicleId,
+            driverId: job.driverId,
             odometerAtService: job.odometerAtService,
             jobType: job.jobType,
             workshopId: job.workshopId,
@@ -74,6 +76,13 @@ export default async function EditMaintenanceJobPage({ params }: EditMaintenance
             id: workshop.id,
             name: workshop.name,
           }))}
+          drivers={driversResult.success && 'drivers' in driversResult
+            ? driversResult.drivers.map((driver) => ({
+                id: driver.id,
+                fullName: driver.fullName,
+                licenseNumber: driver.licenseNumber,
+              }))
+            : []}
         />
       </div>
     </div>

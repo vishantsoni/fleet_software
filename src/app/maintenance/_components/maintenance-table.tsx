@@ -37,11 +37,15 @@ export interface MaintenanceJobRow {
   labourCost: number
   totalCost: number
   description?: string | null
-  vehicle?: {
-    id: string
-    vehicleNo: string
-    makeModel: string
-  }
+   vehicle?: {
+     id: string
+     vehicleNo: string
+     makeModel: string
+   }
+   driver?: {
+     id: string
+     fullName: string
+   } | null
   workshop?: {
     id: string
     name: string
@@ -88,7 +92,12 @@ export function MaintenanceTable({ data, total = 0, page = 1 }: MaintenanceTable
         )
       },
     },
-    {
+     {
+       accessorKey: 'driver.fullName',
+       header: 'Driver',
+       cell: ({ row }) => row.original.driver?.fullName || '-',
+     },
+     {
       accessorKey: 'odometerAtService',
       header: 'Odometer',
       cell: ({ row }) =>

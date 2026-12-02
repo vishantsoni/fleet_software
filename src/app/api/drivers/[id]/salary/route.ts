@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import {
   addDriverVehicleExpense,
+  deleteDriverVehicleExpense,
   addDriverAdvance,
   updateDriverAdvance,
   deleteDriverAdvance,
@@ -10,6 +11,7 @@ import {
   getDriverSalarySummary,
   saveDriverAttendance,
   settleDriverSalary,
+  deleteDriverSalaryPayment,
 } from '@/server/actions/drivers/salary'
 import { Prisma } from '@prisma/client'
 import { ZodError } from 'zod'
@@ -96,6 +98,13 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       await addDriverVehicleExpense(id, body, body.month)
       return NextResponse.json({ success: true })
     }
+    if (body.action === 'delete-vehicle-expense') {
+      if (typeof body.expenseId !== 'string') {
+        return NextResponse.json({ error: 'Expense ID is required.' }, { status: 400 })
+      }
+      await deleteDriverVehicleExpense(id, body.expenseId, body.month)
+      return NextResponse.json({ success: true })
+    }
     if (body.action === 'add-misc-deduction') {
       await addDriverMiscDeduction(id, body, body.month)
       return NextResponse.json({ success: true })
@@ -116,6 +125,10 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     }
     if (body.action === 'settle-salary') {
       await settleDriverSalary(id, body.month, body.paidDate)
+      return NextResponse.json({ success: true })
+    }
+    if (body.action === 'delete-salary-payment') {
+      await deleteDriverSalaryPayment(id, body.month)
       return NextResponse.json({ success: true })
     }
     return NextResponse.json({ error: 'Choose a valid salary action.' }, { status: 400 })

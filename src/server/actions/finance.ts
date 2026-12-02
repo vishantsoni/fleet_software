@@ -110,3 +110,15 @@ export async function updateExpenseAction(id: string, input: unknown) {
     return { success: false, error: 'Could not update the expense.' }
   }
 }
+
+export async function deleteExpenseAction(id: string) {
+  try {
+    await prisma.expense.delete({ where: { id } })
+    revalidatePath('/expenses')
+    revalidatePath('/dashboard')
+    return { success: true }
+  } catch (error) {
+    console.error('Failed to delete expense', error)
+    return { success: false, error: 'Could not delete the expense.' }
+  }
+}

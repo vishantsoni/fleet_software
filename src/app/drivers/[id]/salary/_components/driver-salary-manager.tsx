@@ -219,6 +219,27 @@ export function DriverSalaryManager({ driverId, driverName, baseSalary }: Driver
     if (editingAdvance?.id === advance.id) cancelEditAdvance()
   }
 
+  const deleteSalaryPayment = async (payment: { salaryYear: number; salaryMonth: number }) => {
+    if (!confirm('Are you sure you want to delete this salary payment?')) return
+    const paymentMonth = `${payment.salaryYear}-${String(payment.salaryMonth).padStart(2, '0')}`
+    setSubmitting(true)
+    try {
+      const response = await fetch(`/api/drivers/${driverId}/salary`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete-salary-payment', month: paymentMonth }),
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || 'Could not delete salary payment.')
+      toast({ title: 'Salary payment deleted' })
+      await loadSummary()
+    } catch (submitError) {
+      toast({ title: 'Error', description: submitError instanceof Error ? submitError.message : 'Could not delete salary payment.', variant: 'destructive' })
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   const settleSalary = async () => {
     await submitAction({ action: 'settle-salary', paidDate }, 'Salary marked as paid')
   }
@@ -870,6 +891,7 @@ export function DriverSalaryManager({ driverId, driverName, baseSalary }: Driver
                     <th className="p-2 text-right font-medium">Misc deducted</th>
                     <th className="p-2 text-right font-medium">Paid</th>
                     <th className="p-2 text-right font-medium">Paid on</th>
+<th className="p-2 text-right font-medium">Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -882,8 +904,9 @@ export function DriverSalaryManager({ driverId, driverName, baseSalary }: Driver
                        <td className="p-2 text-right">{money(payment.expenseReimbursed)}</td>
                        <td className="p-2 text-right">{money(payment.miscDeducted)}</td>
                        <td className="p-2 text-right">{money(payment.netSalary)}</td>
-                      <td className="p-2 text-right">{formatDate(payment.paidAt)}</td>
-                      <td className="p-2 text-right"><a href={`/api/drivers/${driverId}/salary/pdf?month=${payment.salaryYear}-${String(payment.salaryMonth).padStart(2,'0')}`} target="_blank" rel="noreferrer">Print</a></td>
+<td className="p-2 text-right">{formatDate(payment.paidAt)}</td>
+<td className="p-2 text-right"><a href={`/api/drivers/${driverId}/salary/pdf?month=${payment.salaryYear}-${String(payment.salaryMonth).padStart(2,'0')}`} target="_blank" rel="noreferrer">Print</a></td>
+<td className="p-2 text-right"><Button variant="ghost" size="sm" onClick={() => void deleteSalaryPayment(payment)}>Delete</Button></td>
                     </tr>
                   ))}
                 </tbody>

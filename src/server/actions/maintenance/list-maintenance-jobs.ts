@@ -32,6 +32,7 @@ export async function listMaintenanceJobs(filters: {
       include: {
         vehicle: true,
         workshop: true,
+        driver: true,
       },
     }),
     prisma.maintenanceJob.count({ where }),

@@ -8,6 +8,7 @@ export async function getMaintenanceJob(id: string) {
     include: {
       vehicle: true,
       workshop: true,
+      driver: true,
     },
   })
 

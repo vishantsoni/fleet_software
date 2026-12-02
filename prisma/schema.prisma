@@ -261,6 +261,9 @@ model Driver {
   miscDeductions     DriverMiscDeduction[]
   expenses           Expense[]
   fuelEntries        FuelEntry[]
+  batteries          Battery[]
+  maintenanceJobs    MaintenanceJob[]
+  tyres              Tyre[]
 
   @@index([fullName])
   @@index([status])
@@ -458,6 +461,7 @@ model MaintenanceJob {
   id              String     @id @default(cuid())
   jobDate         DateTime
   vehicleId       String
+  driverId        String?
   odometerAtService Int
   jobType         JobType
   workshopId      String?
@@ -470,17 +474,20 @@ model MaintenanceJob {
   updatedAt       DateTime   @updatedAt
 
   vehicle      Vehicle   @relation(fields: [vehicleId], references: [id])
+  driver       Driver?   @relation(fields: [driverId], references: [id], onDelete: SetNull)
   workshop     Workshop? @relation(fields: [workshopId], references: [id])
   createdBy    User?     @relation("MaintenanceJobCreatedBy", fields: [createdById], references: [id])
 
   @@index([vehicleId, jobDate])
   @@index([jobDate])
+  @@index([driverId])
   @@map("maintenance_jobs")
 }
 
 model Tyre {
   id              String     @id @default(cuid())
   vehicleId       String
+  driverId        String?
   axlePosition    String
   brand           String
   size            String
@@ -497,9 +504,11 @@ model Tyre {
   updatedAt       DateTime   @updatedAt
 
   vehicle     Vehicle      @relation(fields: [vehicleId], references: [id])
+  driver      Driver?      @relation(fields: [driverId], references: [id], onDelete: SetNull)
   bankAccount BankAccount? @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
 
   @@index([vehicleId])
+  @@index([driverId])
   @@index([bankAccountId])
   @@index([status])
   @@map("tyres")
@@ -508,6 +517,7 @@ model Tyre {
 model Battery {
   id              String     @id @default(cuid())
   vehicleId       String
+  driverId        String?
   brand           String
   vendorName      String?
   batteryType     String?
@@ -525,8 +535,10 @@ model Battery {
   updatedAt       DateTime   @updatedAt
 
   vehicle Vehicle @relation(fields: [vehicleId], references: [id])
+  driver  Driver? @relation(fields: [driverId], references: [id], onDelete: SetNull)
 
   @@index([vehicleId])
+  @@index([driverId])
   @@index([status])
   @@map("batteries")
 }

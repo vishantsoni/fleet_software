@@ -54,7 +54,8 @@ export function BatteryTable() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b bg-muted/50">
-              <th className="p-2 text-left font-medium">Vehicle</th>
+               <th className="p-2 text-left font-medium">Vehicle</th>
+               <th className="p-2 text-left font-medium">Driver</th>
               <th className="p-2 text-left font-medium">Brand</th>
               <th className="p-2 text-left font-medium">Vendor Name</th>
               <th className="p-2 text-left font-medium">Battery Type</th>
@@ -72,14 +73,15 @@ export function BatteryTable() {
           <tbody>
             {batteries.length === 0 ? (
               <tr>
-                <td colSpan={13} className="p-6 text-center text-muted-foreground">
+                <td colSpan={14} className="p-6 text-center text-muted-foreground">
                   No batteries found
                 </td>
               </tr>
             ) : (
               batteries.map((b) => (
                 <tr key={b.id} className="border-b hover:bg-muted/30">
-                  <td className="p-2">{b.vehicle?.vehicleNo}</td>
+                   <td className="p-2">{b.vehicle?.vehicleNo}</td>
+                   <td className="p-2">{b.driver?.fullName || '—'}</td>
                   <td className="p-2">{b.brand}</td>
                   <td className="p-2">{b.vendorName || '—'}</td>
                   <td className="p-2">{b.batteryType || '—'}</td>

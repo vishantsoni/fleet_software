@@ -73,6 +73,7 @@ export function TyreTable({ tyres, page = 1, total = 0, pageSize = 10 }: TyreTab
           <thead>
             <tr className="border-b bg-muted/50">
               <th className="p-3 text-left font-medium">Vehicle</th>
+              <th className="p-3 text-left font-medium">Driver</th>
               <th className="p-3 text-left font-medium">Axle</th>
               <th className="p-3 text-left font-medium">Brand</th>
               <th className="p-3 text-left font-medium">Size</th>
@@ -90,14 +91,15 @@ export function TyreTable({ tyres, page = 1, total = 0, pageSize = 10 }: TyreTab
           <tbody>
             {tyres.length === 0 ? (
               <tr>
-                <td colSpan={13} className="p-6 text-center text-muted-foreground">
+                <td colSpan={14} className="p-6 text-center text-muted-foreground">
                   No tyres found
                 </td>
               </tr>
             ) : (
               tyres.map((tyre) => (
                 <tr key={tyre.id} className="border-b hover:bg-muted/30">
-                  <td className="p-3">{tyre.vehicle?.vehicleNo || tyre.vehicleId} - {tyre.vehicle?.makeModel || ''}</td>
+                   <td className="p-3">{tyre.vehicle?.vehicleNo || tyre.vehicleId} - {tyre.vehicle?.makeModel || ''}</td>
+                   <td className="p-3">{tyre.driver?.fullName || '—'}</td>
                   <td className="p-3">{tyre.axlePosition}</td>
                   <td className="p-3">{tyre.brand}</td>
                   <td className="p-3">{tyre.size}</td>

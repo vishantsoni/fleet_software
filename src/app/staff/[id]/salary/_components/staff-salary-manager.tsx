@@ -152,6 +152,27 @@ export function StaffSalaryManager({ staffId, staffName, baseSalary }: StaffSala
     await submitAction({ action: 'settle-salary' }, 'Salary marked as paid')
   }
 
+  const deleteSalaryPayment = async (payment: { salaryYear: number; salaryMonth: number }) => {
+    if (!confirm('Are you sure you want to delete this salary payment?')) return
+    const paymentMonth = `${payment.salaryYear}-${String(payment.salaryMonth).padStart(2, '0')}`
+    setSubmitting(true)
+    try {
+      const response = await fetch(`/api/staff/${staffId}/salary`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete-salary-payment', month: paymentMonth }),
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || 'Could not delete salary payment.')
+      toast({ title: 'Salary payment deleted' })
+      await loadSummary()
+    } catch (submitError) {
+      toast({ title: 'Error', description: submitError instanceof Error ? submitError.message : 'Could not delete salary payment.', variant: 'destructive' })
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   const saveAttendance = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     await submitAction(
@@ -478,8 +499,9 @@ export function StaffSalaryManager({ staffId, staffName, baseSalary }: StaffSala
                       <td className="p-2 text-right">{money(payment.advanceDeducted)}</td>
                       <td className="p-2 text-right">{money(payment.expenseReimbursed)}</td>
                       <td className="p-2 text-right">{money(payment.netSalary)}</td>
-                      <td className="p-2 text-right">{formatDate(payment.paidAt)}</td>
-                      <td className="p-2 text-right"><a href={`/api/staff/${staffId}/salary/pdf?month=${payment.salaryYear}-${String(payment.salaryMonth).padStart(2,'0')}`} target="_blank" rel="noreferrer">Print</a></td>
+<td className="p-2 text-right">{formatDate(payment.paidAt)}</td>
+<td className="p-2 text-right"><a href={`/api/staff/${staffId}/salary/pdf?month=${payment.salaryYear}-${String(payment.salaryMonth).padStart(2,'0')}`} target="_blank" rel="noreferrer">Print</a></td>
+<td className="p-2 text-right"><Button variant="ghost" size="sm" onClick={() => void deleteSalaryPayment(payment)}>Delete</Button></td>
                     </tr>
                   ))}
                 </tbody>

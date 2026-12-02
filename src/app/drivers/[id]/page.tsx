@@ -6,8 +6,9 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import Link from 'next/link'
-import { ArrowLeft, FileText, AlertTriangle, CheckCircle, XCircle } from 'lucide-react'
+import { ArrowLeft, FileText, AlertTriangle, CheckCircle, XCircle, Delete } from 'lucide-react'
 import { WhatsAppDocumentShare } from '@/app/_components/whatsapp-document-share'
+import { DeleteDriverDocumentButton } from '@/app/drivers/_components/delete-driver-document-button'
 
 interface DriverDetailPageProps {
   params: Promise<{ id: string }>
@@ -192,6 +193,7 @@ async function DriverDetail({ id }: { id: string }) {
                           <span className="ml-1">{doc.alertStatus}</span>
                         </Badge>
                       </div>
+                      <DeleteDriverDocumentButton documentId={doc.id} />
                       {doc.fileUrl && (
                         <WhatsAppDocumentShare
                           fileUrl={doc.fileUrl}

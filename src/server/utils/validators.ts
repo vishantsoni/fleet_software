@@ -128,6 +128,7 @@ export const MaintenanceJobSchema = z.object({
     .date()
     .refine(isNotInFuture, { message: 'Job date cannot be in the future' }),
   vehicleId: z.string(),
+  driverId: z.string().optional().nullable(),
   odometerAtService: z.number().int().nonnegative(),
   jobType: z.enum(['PREVENTATIVE', 'BREAKDOWN']),
   workshopId: z.string().optional().nullable(),
@@ -142,6 +143,7 @@ export const UpdateMaintenanceJobSchema = MaintenanceJobSchema.partial()
 
 export const TyreSchema = z.object({
   vehicleId: z.string(),
+  driverId: z.string().optional().nullable(),
   axlePosition: z.string().min(1).max(50),
   brand: z.string().min(1).max(100),
   size: z.string().min(1).max(50),
@@ -162,6 +164,7 @@ export const UpdateTyreSchema = TyreSchema.partial()
 
 export const BatterySchema = z.object({
   vehicleId: z.string().min(1),
+  driverId: z.string().optional().nullable(),
   brand: z.string().trim().min(1).max(100),
   vendorName: z.string().trim().max(150).optional().nullable(),
   batteryType: z.string().trim().max(100).optional().nullable(),
@@ -198,7 +201,7 @@ export const DocumentSchema = z.object({
     .string()
     .max(2048)
     .refine((value) => {
-      if (/^\/api\/vehicle-documents\/[a-f0-9-]+\.(pdf|jpg|png|webp)$/i.test(value)) {
+      if (/^\/api\/(vehicle|driver)-documents\/[a-f0-9-]+\.(pdf|jpg|png|webp)$/i.test(value)) {
         return true
       }
 
