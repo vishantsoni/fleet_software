@@ -190,24 +190,27 @@ export async function GET(request: NextRequest, { params }: { params: { resource
         { header: 'Status', key: 'status', width: 16 },
         { header: 'Trip Type', key: 'tripType', width: 20 },
         { header: 'Narration', key: 'narration', width: 40 },
-      ], trips.map((trip) => ({
-        tripDate: trip.tripDate,
-        vehicleNo: trip.vehicle.vehicleNo,
-        vehicleModel: trip.vehicle.makeModel,
-        driver: trip.driver.fullName,
-        partyName: trip.partyName || trip.customer?.name || '',
-        socketNo: trip.socketNo,
-        podStatus: trip.podStatus,
-        origin: trip.origin,
-        destination: trip.destination,
-        totalKm: Number(trip.totalKm),
-        freightAmount: Number(trip.freightAmount),
-        advance: Number(trip.advance),
-        commissionDeduct: Number(trip.commissionDeduct),
-        balance: Number(trip.revenue) - Number(trip.advance) - Number(trip.commissionDeduct),
-        status: trip.status,
-        tripType: trip.tripType,
-        narration: trip.narration,
+      ], trips.map((trip) => {
+        const freight = Number(trip.freightAmount) || Number(trip.revenue)
+        return {
+          tripDate: trip.tripDate,
+          vehicleNo: trip.vehicle.vehicleNo,
+          vehicleModel: trip.vehicle.makeModel,
+          driver: trip.driver.fullName,
+          partyName: trip.partyName || trip.customer?.name || '',
+          socketNo: trip.socketNo,
+          podStatus: trip.podStatus,
+          origin: trip.origin,
+          destination: trip.destination,
+          totalKm: Number(trip.totalKm),
+          freightAmount: freight,
+          advance: Number(trip.advance),
+          commissionDeduct: Number(trip.commissionDeduct),
+          balance: freight - Number(trip.advance) - Number(trip.commissionDeduct),
+          status: trip.status,
+          tripType: trip.tripType,
+          narration: trip.narration,
+        }
       })))
     }
 
