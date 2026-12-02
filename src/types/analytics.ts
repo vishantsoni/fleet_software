@@ -9,6 +9,8 @@ export interface PnLData {
   fuelCost: number
   maintenanceCost: number
   tyreCost: number
+  expenseCost: number
+  batteryCost: number
   overheads: number
   totalCost: number
   netProfit: number

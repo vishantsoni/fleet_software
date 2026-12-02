@@ -131,7 +131,39 @@ export async function GET(request: NextRequest, { params }: { params: { resource
     }
 
     if (params.resource === 'trips') {
+      const where: Prisma.TripWhereInput = {}
+      const startDate = searchParams.get('startDate')
+      const endDate = searchParams.get('endDate')
+      const tripType = searchParams.get('tripType')
+
+      if (startDate || endDate) {
+        const dateFilter: Prisma.DateTimeFilter = {}
+        if (startDate) {
+          const parsed = new Date(startDate)
+          if (Number.isNaN(parsed.getTime())) {
+            return NextResponse.json({ error: 'Invalid start date.' }, { status: 400 })
+          }
+          dateFilter.gte = parsed
+        }
+        if (endDate) {
+          const parsed = new Date(endDate)
+          if (Number.isNaN(parsed.getTime())) {
+            return NextResponse.json({ error: 'Invalid end date.' }, { status: 400 })
+          }
+          dateFilter.lte = parsed
+        }
+        if (startDate && endDate && dateFilter.gte! > dateFilter.lte!) {
+          return NextResponse.json({ error: 'Start date must be on or before end date.' }, { status: 400 })
+        }
+        where.tripDate = dateFilter
+      }
+
+      if (tripType === 'POINT_TO_POINT' || tripType === 'PACKAGE') {
+        where.tripType = tripType
+      }
+
       const trips = await prisma.trip.findMany({
+        where,
         orderBy: { tripDate: 'desc' },
         include: {
           vehicle: { select: { vehicleNo: true, makeModel: true } },

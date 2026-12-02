@@ -16,7 +16,7 @@ export async function getFleetPnL(startDate: Date, endDate: Date) {
 
   const vehicleData = await Promise.all(
     vehicles.map(async (vehicle) => {
-      const [trips, fuelEntries, maintenanceJobs, tyres] = await Promise.all([
+      const [trips, fuelEntries, maintenanceJobs, tyres, expenses, batteries] = await Promise.all([
         prisma.trip.findMany({
           where: {
             vehicleId: vehicle.id,
@@ -42,14 +42,28 @@ export async function getFleetPnL(startDate: Date, endDate: Date) {
             purchaseDate: { gte: startDate, lte: endDate },
           },
         }),
+        prisma.expense.findMany({
+          where: {
+            vehicleId: vehicle.id,
+            expenseDate: { gte: startDate, lte: endDate },
+          },
+        }),
+        prisma.battery.findMany({
+          where: {
+            vehicleId: vehicle.id,
+            purchaseDate: { gte: startDate, lte: endDate },
+          },
+        }),
       ])
 
       const totalRevenue = trips.reduce((sum, trip) => sum + Number(trip.revenue), 0)
       const fuelCost = fuelEntries.reduce((sum, entry) => sum + Number(entry.totalAmount), 0)
       const maintenanceCost = maintenanceJobs.reduce((sum, job) => sum + Number(job.totalCost), 0)
       const tyreCost = tyres.reduce((sum, tyre) => sum + Number(tyre.purchaseCost), 0)
+      const expenseCost = expenses.reduce((sum, exp) => sum + Number(exp.amount), 0)
+      const batteryCost = batteries.reduce((sum, bat) => sum + Number(bat.purchaseCost), 0)
       const overheads = 0
-      const totalCost = fuelCost + maintenanceCost + tyreCost + overheads
+      const totalCost = fuelCost + maintenanceCost + tyreCost + expenseCost + batteryCost + overheads
       const netProfit = totalRevenue - totalCost
       const profitMargin = totalRevenue > 0 ? (netProfit / totalRevenue) * 100 : 0
       const totalKm = trips.reduce((sum, trip) => sum + Number(trip.totalKm), 0)
@@ -63,6 +77,8 @@ export async function getFleetPnL(startDate: Date, endDate: Date) {
         fuelCost,
         maintenanceCost,
         tyreCost,
+        expenseCost,
+        batteryCost,
         overheads,
         totalCost,
         netProfit,
@@ -80,6 +96,8 @@ export async function getFleetPnL(startDate: Date, endDate: Date) {
       fuelCost: acc.fuelCost + v.fuelCost,
       maintenanceCost: acc.maintenanceCost + v.maintenanceCost,
       tyreCost: acc.tyreCost + v.tyreCost,
+      expenseCost: acc.expenseCost + v.expenseCost,
+      batteryCost: acc.batteryCost + v.batteryCost,
       overheads: acc.overheads + v.overheads,
       totalCost: acc.totalCost + v.totalCost,
       netProfit: acc.netProfit + v.netProfit,
@@ -90,6 +108,8 @@ export async function getFleetPnL(startDate: Date, endDate: Date) {
       fuelCost: 0,
       maintenanceCost: 0,
       tyreCost: 0,
+      expenseCost: 0,
+      batteryCost: 0,
       overheads: 0,
       totalCost: 0,
       netProfit: 0,
@@ -117,7 +137,7 @@ export async function getVehiclePnL(vehicleId: string, startDate: Date, endDate:
     throw new Error('Vehicle not found')
   }
 
-  const [trips, fuelEntries, maintenanceJobs, tyres] = await Promise.all([
+  const [trips, fuelEntries, maintenanceJobs, tyres, expenses, batteries] = await Promise.all([
     prisma.trip.findMany({
       where: {
         vehicleId,
@@ -143,14 +163,28 @@ export async function getVehiclePnL(vehicleId: string, startDate: Date, endDate:
         purchaseDate: { gte: startDate, lte: endDate },
       },
     }),
+    prisma.expense.findMany({
+      where: {
+        vehicleId,
+        expenseDate: { gte: startDate, lte: endDate },
+      },
+    }),
+    prisma.battery.findMany({
+      where: {
+        vehicleId,
+        purchaseDate: { gte: startDate, lte: endDate },
+      },
+    }),
   ])
 
   const totalRevenue = trips.reduce((sum, trip) => sum + Number(trip.revenue), 0)
   const fuelCost = fuelEntries.reduce((sum, entry) => sum + Number(entry.totalAmount), 0)
   const maintenanceCost = maintenanceJobs.reduce((sum, job) => sum + Number(job.totalCost), 0)
   const tyreCost = tyres.reduce((sum, tyre) => sum + Number(tyre.purchaseCost), 0)
+  const expenseCost = expenses.reduce((sum, exp) => sum + Number(exp.amount), 0)
+  const batteryCost = batteries.reduce((sum, bat) => sum + Number(bat.purchaseCost), 0)
   const overheads = 0
-  const totalCost = fuelCost + maintenanceCost + tyreCost + overheads
+  const totalCost = fuelCost + maintenanceCost + tyreCost + expenseCost + batteryCost + overheads
   const netProfit = totalRevenue - totalCost
   const profitMargin = totalRevenue > 0 ? (netProfit / totalRevenue) * 100 : 0
   const totalKm = trips.reduce((sum, trip) => sum + Number(trip.totalKm), 0)
@@ -164,6 +198,8 @@ export async function getVehiclePnL(vehicleId: string, startDate: Date, endDate:
     fuelCost,
     maintenanceCost,
     tyreCost,
+    expenseCost,
+    batteryCost,
     overheads,
     totalCost,
     netProfit,

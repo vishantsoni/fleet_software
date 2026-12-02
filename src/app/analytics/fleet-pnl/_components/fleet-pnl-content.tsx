@@ -113,6 +113,8 @@ export function FleetPnLContent({ data }: FleetPnLContentProps) {
                   <TableHead className="text-right">Fuel</TableHead>
                   <TableHead className="text-right">Maintenance</TableHead>
                   <TableHead className="text-right">Tyres</TableHead>
+                  <TableHead className="text-right">Expenses</TableHead>
+                  <TableHead className="text-right">Batteries</TableHead>
                   <TableHead className="text-right">Total Cost</TableHead>
                   <TableHead className="text-right">Net Profit</TableHead>
                   <TableHead className="text-right">Margin</TableHead>
@@ -128,6 +130,8 @@ export function FleetPnLContent({ data }: FleetPnLContentProps) {
                     <TableCell className="text-right">{formatCurrency(item.fuelCost)}</TableCell>
                     <TableCell className="text-right">{formatCurrency(item.maintenanceCost)}</TableCell>
                     <TableCell className="text-right">{formatCurrency(item.tyreCost)}</TableCell>
+                    <TableCell className="text-right">{formatCurrency(item.expenseCost)}</TableCell>
+                    <TableCell className="text-right">{formatCurrency(item.batteryCost)}</TableCell>
                     <TableCell className="text-right">{formatCurrency(item.totalCost)}</TableCell>
                     <TableCell className={`text-right ${item.netProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                       {formatCurrency(item.netProfit)}

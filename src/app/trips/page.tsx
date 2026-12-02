@@ -16,7 +16,18 @@ interface TripsPageProps {
   }>
 }
 
-export default function TripsPage({ searchParams }: TripsPageProps) {
+export default async function TripsPage({ searchParams }: TripsPageProps) {
+  const params = await searchParams
+
+  const exportParams = new URLSearchParams()
+  if (params.startDate) exportParams.set('startDate', params.startDate)
+  if (params.endDate) exportParams.set('endDate', params.endDate)
+  if (params.tripType) exportParams.set('tripType', params.tripType)
+  const exportQuery = exportParams.toString()
+  const exportHref = exportQuery
+    ? `/api/exports/trips?${exportQuery}`
+    : '/api/exports/trips'
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -25,7 +36,7 @@ export default function TripsPage({ searchParams }: TripsPageProps) {
           <p className="text-muted-foreground">Manage trips and revenue</p>
         </div>
         <div className="flex gap-2">
-          <ExportExcelButton href="/api/exports/trips" filename="trips.xlsx" />
+          <ExportExcelButton href={exportHref} filename="trips.xlsx" />
           <Link href="/trips/new">
             <Button>
               <Plus className="mr-2 h-4 w-4" />

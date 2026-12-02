@@ -27,6 +27,17 @@ interface DriverOption {
   licenseNumber: string
 }
 
+interface VehicleOption {
+  id: string
+  vehicleNo: string
+  makeModel: string
+}
+
+interface WorkshopOption {
+  id: string
+  name: string
+}
+
 interface MaintenanceFormProps {
   vehicles: VehicleOption[]
   workshops: WorkshopOption[]

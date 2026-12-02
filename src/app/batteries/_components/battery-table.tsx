@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { BatteryForm } from './battery-form'
 import { useToast } from '@/components/ui/toast'
+import { Trash2 } from 'lucide-react'
 
 export function BatteryTable() {
   const [batteries, setBatteries] = useState<any[]>([])
@@ -53,7 +54,7 @@ export function BatteryTable() {
       <div className="hidden md:block rounded border overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b bg-muted/50">
+             <tr className="border-b bg-muted/50">
                <th className="p-2 text-left font-medium">Vehicle</th>
                <th className="p-2 text-left font-medium">Driver</th>
               <th className="p-2 text-left font-medium">Brand</th>
@@ -96,9 +97,31 @@ export function BatteryTable() {
                     {b.billUrl ? <a href={b.billUrl} target="_blank" rel="noreferrer" className="underline">View bill</a> : '—'}
                   </td>
                   <td className="p-2">
-                    <Button variant="ghost" size="sm" onClick={() => { setEditingBattery(b); setShowForm(true) }}>
-                      Edit
-                    </Button>
+                    <div className="flex items-center gap-1">
+                      <Button variant="ghost" size="sm" onClick={() => { setEditingBattery(b); setShowForm(true) }}>
+                        Edit
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-red-600 hover:text-red-600"
+                        onClick={async () => {
+                          if (confirm('Are you sure you want to delete this battery record?')) {
+                            try {
+                              const res = await fetch(`/api/batteries/${b.id}`, { method: 'DELETE' })
+                              const data = await res.json()
+                              if (!res.ok) throw new Error(data.error || 'Failed to delete')
+                              toast({ title: 'Deleted', description: 'Battery record deleted' })
+                              fetchBatteries()
+                            } catch (err) {
+                              toast({ title: 'Error', description: err instanceof Error ? err.message : 'Failed to delete battery', variant: 'destructive' })
+                            }
+                          }
+                        }}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))
@@ -150,14 +173,37 @@ export function BatteryTable() {
                   {b.billUrl ? <a href={b.billUrl} target="_blank" rel="noreferrer" className="underline">View bill</a> : '—'}
                 </div>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                className="w-full"
-                onClick={() => { setEditingBattery(b); setShowForm(true) }}
-              >
-                Edit
-              </Button>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="flex-1"
+                  onClick={() => { setEditingBattery(b); setShowForm(true) }}
+                >
+                  Edit
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="flex-1 text-red-600 hover:text-red-600"
+                  onClick={async () => {
+                    if (confirm('Are you sure you want to delete this battery record?')) {
+                      try {
+                        const res = await fetch(`/api/batteries/${b.id}`, { method: 'DELETE' })
+                        const data = await res.json()
+                        if (!res.ok) throw new Error(data.error || 'Failed to delete')
+                        toast({ title: 'Deleted', description: 'Battery record deleted' })
+                        fetchBatteries()
+                      } catch (err) {
+                        toast({ title: 'Error', description: err instanceof Error ? err.message : 'Failed to delete battery', variant: 'destructive' })
+                      }
+                    }
+                  }}
+                >
+                  <Trash2 className="h-4 w-4 mr-2" />
+                  Delete
+                </Button>
+              </div>
             </div>
           ))
         )}

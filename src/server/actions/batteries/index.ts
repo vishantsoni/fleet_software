@@ -49,6 +49,28 @@ export async function scrapBattery(id: string) {
   return battery
 }
 
+export async function deleteBattery(id: string) {
+  try {
+    const battery = await prisma.battery.delete({
+      where: { id },
+    })
+    revalidatePath('/batteries')
+    revalidatePath('/dashboard')
+    return battery
+  } catch (error) {
+    if (error instanceof Error) {
+      if ('code' in error && error.code === 'P2025') {
+        throw new Error('Battery not found')
+      }
+      if (error.message.includes('connection') || error.message.includes('closed')) {
+        throw new Error('Database connection error. Please try again.')
+      }
+      throw new Error(`Failed to delete battery: ${error.message}`)
+    }
+    throw new Error('An unknown error occurred while deleting battery')
+  }
+}
+
 export async function listBatteries(filters: { page?: number; limit?: number; vehicleId?: string; status?: string; brand?: string }) {
   const { page = 1, limit = 20, vehicleId, status, brand } = filters
   const where: any = {}

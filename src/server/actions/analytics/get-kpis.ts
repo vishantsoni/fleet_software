@@ -34,10 +34,20 @@ export async function getKPIs({ workshopId }: { workshopId?: string } = {}) {
     _sum: { purchaseCost: true },
   })
 
+  const expenseCost = await prisma.expense.aggregate({
+    _sum: { amount: true },
+  })
+
+  const batteryCost = await prisma.battery.aggregate({
+    _sum: { purchaseCost: true },
+  })
+
   const totalCost =
     Number(fuelCost._sum.totalAmount || 0) +
     Number(maintenanceCost._sum.totalCost || 0) +
-    Number(tyreCost._sum.purchaseCost || 0)
+    Number(tyreCost._sum.purchaseCost || 0) +
+    Number(expenseCost._sum.amount || 0) +
+    Number(batteryCost._sum.purchaseCost || 0)
 
   const netProfit = totalRevenue - totalCost
   const fleetCpk = calculateCPK(totalCost, totalKm)

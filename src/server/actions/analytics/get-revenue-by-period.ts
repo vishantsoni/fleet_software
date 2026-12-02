@@ -59,6 +59,38 @@ export async function getRevenueByPeriod(startDate: Date, endDate: Date) {
     dailyData.set(dateKey, existing)
   }
 
+  const expenses = await prisma.expense.findMany({
+    where: {
+      expenseDate: { gte: startDate, lte: endDate },
+    },
+  })
+
+  for (const exp of expenses) {
+    const dateKey = new Date(exp.expenseDate).toISOString().split('T')[0]
+    const existing = dailyData.get(dateKey) || { revenue: 0, cost: 0, profit: 0 }
+
+    existing.cost += Number(exp.amount)
+    existing.profit -= Number(exp.amount)
+
+    dailyData.set(dateKey, existing)
+  }
+
+  const batteries = await prisma.battery.findMany({
+    where: {
+      purchaseDate: { gte: startDate, lte: endDate },
+    },
+  })
+
+  for (const bat of batteries) {
+    const dateKey = new Date(bat.purchaseDate).toISOString().split('T')[0]
+    const existing = dailyData.get(dateKey) || { revenue: 0, cost: 0, profit: 0 }
+
+    existing.cost += Number(bat.purchaseCost)
+    existing.profit -= Number(bat.purchaseCost)
+
+    dailyData.set(dateKey, existing)
+  }
+
   return Array.from(dailyData.entries())
     .map(([date, data]) => ({
       date,

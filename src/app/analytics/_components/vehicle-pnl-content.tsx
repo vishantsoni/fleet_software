@@ -113,6 +113,14 @@ export function VehiclePnLContent({ data }: VehiclePnLContentProps) {
               <TableCell className="text-right">{formatCurrency(pnlData.tyreCost)}</TableCell>
             </TableRow>
             <TableRow>
+              <TableCell className="font-medium">Expense Cost</TableCell>
+              <TableCell className="text-right">{formatCurrency(pnlData.expenseCost)}</TableCell>
+            </TableRow>
+            <TableRow>
+              <TableCell className="font-medium">Battery Cost</TableCell>
+              <TableCell className="text-right">{formatCurrency(pnlData.batteryCost)}</TableCell>
+            </TableRow>
+            <TableRow>
               <TableCell className="font-medium">Overheads</TableCell>
               <TableCell className="text-right">{formatCurrency(pnlData.overheads)}</TableCell>
             </TableRow>
