@@ -293,6 +293,8 @@ export async function purchaseStock(input: z.infer<typeof PurchaseStockSchema>) 
   const userId = auth.session!.user.id
   const validated = PurchaseStockSchema.parse(input)
 
+  const movementDate = validated.movementDate ? new Date(validated.movementDate) : new Date()
+
   const result = await prisma.$transaction(async (tx) => {
     let stockItem = await tx.stockItem.findUnique({
       where: { partId_warehouseId: { partId: validated.partId, warehouseId: validated.warehouseId } },
@@ -322,6 +324,7 @@ export async function purchaseStock(input: z.infer<typeof PurchaseStockSchema>) 
         referenceType: 'PURCHASE',
         notes: validated.notes ?? null,
         createdById: userId,
+        createdAt: movementDate,
       },
     })
 
@@ -329,7 +332,7 @@ export async function purchaseStock(input: z.infer<typeof PurchaseStockSchema>) 
       where: { id: stockItem.id },
       data: {
         quantityOnHand: { increment: validated.quantity },
-        lastMovementDate: new Date(),
+        lastMovementDate: movementDate,
       },
       include: { part: true, warehouse: true },
     })
@@ -581,6 +584,7 @@ export async function issueStock(input: z.infer<typeof IssueStockSchema>) {
   }
 
   const reference = `ISS-${userId}-${Date.now()}`
+  const movementDate = validated.movementDate ? new Date(validated.movementDate) : new Date()
   const result = await prisma.$transaction(async (tx) => {
     const movement = await tx.stockMovement.create({
       data: {
@@ -595,6 +599,7 @@ export async function issueStock(input: z.infer<typeof IssueStockSchema>) {
         driverId: validated.driverId ?? null,
         notes: validated.notes ?? null,
         createdById: userId,
+        createdAt: movementDate,
       },
     })
 
@@ -602,7 +607,7 @@ export async function issueStock(input: z.infer<typeof IssueStockSchema>) {
       where: { id: stockItem.id },
       data: {
         quantityOnHand: { decrement: validated.quantity },
-        lastMovementDate: new Date(),
+        lastMovementDate: movementDate,
       },
       include: { part: true, warehouse: true },
     })
@@ -627,6 +632,7 @@ export async function transferStock(input: z.infer<typeof TransferStockSchema>) 
   }
 
   const reference = `TRF-${userId}-${Date.now()}`
+  const movementDate = validated.movementDate ? new Date(validated.movementDate) : new Date()
 
   const result = await prisma.$transaction(async (tx) => {
     const sourceItem = await tx.stockItem.findUnique({
@@ -672,6 +678,7 @@ export async function transferStock(input: z.infer<typeof TransferStockSchema>) 
           toWarehouseId: validated.toWarehouseId,
           notes: validated.notes ?? null,
           createdById: userId,
+          createdAt: movementDate,
         },
       }),
       tx.stockMovement.create({
@@ -687,6 +694,7 @@ export async function transferStock(input: z.infer<typeof TransferStockSchema>) 
           toWarehouseId: validated.toWarehouseId,
           notes: validated.notes ?? null,
           createdById: userId,
+          createdAt: movementDate,
         },
       }),
     ])
@@ -696,19 +704,118 @@ export async function transferStock(input: z.infer<typeof TransferStockSchema>) 
         where: { id: sourceItem.id },
         data: {
           quantityOnHand: { decrement: validated.quantity },
-          lastMovementDate: new Date(),
+          lastMovementDate: movementDate,
         },
       }),
       tx.stockItem.update({
         where: { id: destItem.id },
         data: {
           quantityOnHand: { increment: validated.quantity },
-          lastMovementDate: new Date(),
+          lastMovementDate: movementDate,
         },
       }),
     ])
 
     return { sourceMovement, destMovement, updatedSource, updatedDest, reference }
+  })
+
+  revalidatePath('/stock')
+  revalidatePath('/stock/movements')
+  return result
+}
+
+export async function deleteStockMovement(movementId: string) {
+  const auth = await checkAuth('delete')
+  if (!auth.success) throw new Error(auth.error)
+
+  const result = await prisma.$transaction(async (tx) => {
+    const movement = await tx.stockMovement.findUnique({
+      where: { id: movementId },
+      include: { stockItem: true },
+    })
+
+    if (!movement) {
+      throw new Error('Stock movement not found')
+    }
+
+    const qty = Number(movement.quantity)
+
+    if (movement.type === 'TRANSFER_OUT' || movement.type === 'TRANSFER_IN') {
+      if (!movement.referenceId) {
+        throw new Error('Transfer movement missing reference')
+      }
+      const pair = await tx.stockMovement.findFirst({
+        where: {
+          referenceId: movement.referenceId,
+          type: movement.type === 'TRANSFER_OUT' ? 'TRANSFER_IN' : 'TRANSFER_OUT',
+          partId: movement.partId,
+        },
+      })
+      if (!pair) {
+        throw new Error('Paired transfer movement not found')
+      }
+
+      const outMovement = movement.type === 'TRANSFER_OUT' ? movement : pair
+      const inMovement = movement.type === 'TRANSFER_IN' ? movement : pair
+      const outQty = Math.abs(Number(outMovement.quantity))
+
+      const sourceItem = await tx.stockItem.findUnique({ where: { id: outMovement.stockItemId } })
+      const destItem = await tx.stockItem.findUnique({ where: { id: inMovement.stockItemId } })
+      if (!sourceItem || !destItem) {
+        throw new Error('Stock items not found for transfer')
+      }
+
+      const newSourceOnHand = Number(sourceItem.quantityOnHand) + outQty
+      const newDestOnHand = Number(destItem.quantityOnHand) - outQty
+      if (newDestOnHand < 0) {
+        throw new Error(`Cannot reverse transfer. Destination on hand: ${destItem.quantityOnHand}`)
+      }
+
+      await Promise.all([
+        tx.stockMovement.delete({ where: { id: outMovement.id } }),
+        tx.stockMovement.delete({ where: { id: inMovement.id } }),
+        tx.stockItem.update({
+          where: { id: sourceItem.id },
+          data: { quantityOnHand: newSourceOnHand, lastMovementDate: new Date() },
+        }),
+        tx.stockItem.update({
+          where: { id: destItem.id },
+          data: { quantityOnHand: newDestOnHand, lastMovementDate: new Date() },
+        }),
+      ])
+
+      return { success: true }
+    }
+
+    const stockItem = movement.stockItem ?? await tx.stockItem.findUnique({
+      where: { id: movement.stockItemId },
+    })
+    if (!stockItem) {
+      throw new Error('Stock item not found for movement')
+    }
+
+    let newOnHand: number
+    if (movement.type === 'PURCHASE') {
+      newOnHand = Number(stockItem.quantityOnHand) - qty
+    } else if (movement.type === 'ISSUE') {
+      newOnHand = Number(stockItem.quantityOnHand) + Math.abs(qty)
+    } else {
+      throw new Error('Only purchase, issue, and transfer movements can be deleted')
+    }
+
+    if (newOnHand < 0) {
+      throw new Error(`Cannot delete movement. Current on hand: ${stockItem.quantityOnHand}`)
+    }
+
+    await Promise.all([
+      tx.stockMovement.delete({ where: { id: movement.id } }),
+      tx.stockItem.update({
+        where: { id: stockItem.id },
+        data: { quantityOnHand: newOnHand, lastMovementDate: new Date() },
+      }),
+    ])
+
+    return { success: true }
   })
 
   revalidatePath('/stock')

@@ -29,6 +29,7 @@ export function PurchaseForm({ open, onClose, onSuccess }: PurchaseFormProps) {
     warehouseId: '',
     quantity: 0,
     unitCost: 0,
+    movementDate: new Date().toISOString().slice(0, 10),
     notes: '',
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -78,6 +79,7 @@ export function PurchaseForm({ open, onClose, onSuccess }: PurchaseFormProps) {
           warehouseId: formData.warehouseId,
           quantity: Number(formData.quantity),
           unitCost: formData.unitCost ? Number(formData.unitCost) : null,
+          movementDate: formData.movementDate || null,
           notes: formData.notes || null,
         }),
       })
@@ -139,6 +141,10 @@ export function PurchaseForm({ open, onClose, onSuccess }: PurchaseFormProps) {
             <div className="space-y-2">
               <Label htmlFor="unitCost">Unit Cost (INR)</Label>
               <Input id="unitCost" type="number" step="0.01" value={formData.unitCost} onChange={(e) => handleChange('unitCost', parseFloat(e.target.value) || 0)} disabled={loading} placeholder={selectedPart?.defaultCost ? selectedPart.defaultCost.toString() : '0'} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="movementDate">Date *</Label>
+              <Input id="movementDate" type="date" value={formData.movementDate} max={new Date().toISOString().slice(0, 10)} onChange={(e) => handleChange('movementDate', e.target.value)} disabled={loading} />
             </div>
           </div>
           <div className="space-y-2">

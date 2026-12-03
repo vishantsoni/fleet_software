@@ -269,6 +269,14 @@ export function DriverSalaryManager({ driverId, driverName, baseSalary }: Driver
     }
   }
 
+  const deleteVehicleExpense = async (expense: VehicleExpense) => {
+    if (!confirm('Are you sure you want to delete this vehicle expense?')) return
+    await submitAction(
+      { action: 'delete-vehicle-expense', expenseId: expense.id },
+      'Vehicle expense deleted'
+    )
+  }
+
   const addMiscDeduction = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const saved = await submitAction(
@@ -702,6 +710,7 @@ export function DriverSalaryManager({ driverId, driverName, baseSalary }: Driver
                       <th className="p-2 font-medium">Date</th>
                       <th className="p-2 font-medium">Details</th>
                       <th className="p-2 text-right font-medium">Amount</th>
+                      <th className="p-2 text-right font-medium">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -710,6 +719,18 @@ export function DriverSalaryManager({ driverId, driverName, baseSalary }: Driver
                         <td className="p-2">{formatDate(expense.expenseDate)}</td>
                         <td className="p-2">{expense.notes || '—'}</td>
                         <td className="p-2 text-right">{money(expense.amount)}</td>
+                        <td className="p-2 text-right">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="text-red-600 hover:text-red-600"
+                            onClick={() => void deleteVehicleExpense(expense)}
+                            disabled={submitting || !!summary?.salaryPayment}
+                          >
+                            Delete
+                          </Button>
+                        </td>
                       </tr>
                     ))}
                   </tbody>

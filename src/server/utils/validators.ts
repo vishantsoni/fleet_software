@@ -270,6 +270,7 @@ export const PurchaseStockSchema = z.object({
   warehouseId: z.string().min(1),
   quantity: z.number().positive().multipleOf(0.01),
   unitCost: z.number().nonnegative().multipleOf(0.01).optional().nullable(),
+  movementDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
   notes: z.string().max(500).optional().nullable(),
 })
 
@@ -279,6 +280,7 @@ export const IssueStockSchema = z.object({
   quantity: z.number().positive().multipleOf(0.01),
   vehicleId: z.string().optional().nullable(),
   driverId: z.string().optional().nullable(),
+  movementDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
   notes: z.string().max(500).optional().nullable(),
 })
 
@@ -287,5 +289,6 @@ export const TransferStockSchema = z.object({
   fromWarehouseId: z.string().min(1),
   toWarehouseId: z.string().min(1),
   quantity: z.number().positive().multipleOf(0.01),
+  movementDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
   notes: z.string().max(500).optional().nullable(),
 })

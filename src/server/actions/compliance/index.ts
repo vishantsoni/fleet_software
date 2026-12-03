@@ -361,6 +361,74 @@ export async function getExpiryAlerts() {
   return alerts
 }
 
+async function buildExpiryAlerts(where: { expiryDate: { gte?: Date; lt?: Date } }) {
+  const [vehicleDocuments, driverDocuments] = await Promise.all([
+    prisma.vehicleDocument.findMany({
+      where,
+      include: { vehicle: true },
+    }),
+    prisma.driverDocument.findMany({
+      where,
+      include: { driver: true },
+    }),
+  ])
+
+  const alerts = [
+    ...vehicleDocuments.map((doc) => {
+      const daysToExpiry = calculateDaysToExpiry(doc.expiryDate)
+      return {
+        documentId: doc.id,
+        documentType: (doc.customType || doc.documentType).replace(/_/g, ' '),
+        entityId: doc.vehicleId,
+        entityType: 'VEHICLE' as const,
+        entityName: doc.vehicle.vehicleNo,
+        expiryDate: doc.expiryDate,
+        daysToExpiry,
+        alertStatus: calculateAlertStatus(daysToExpiry),
+      }
+    }),
+    ...driverDocuments.map((doc) => {
+      const daysToExpiry = calculateDaysToExpiry(doc.expiryDate)
+      return {
+        documentId: doc.id,
+        documentType: (doc.customType || doc.documentType).replace(/_/g, ' '),
+        entityId: doc.driverId,
+        entityType: 'DRIVER' as const,
+        entityName: doc.driver.fullName,
+        expiryDate: doc.expiryDate,
+        daysToExpiry,
+        alertStatus: calculateAlertStatus(daysToExpiry),
+      }
+    }),
+  ]
+
+  return alerts
+}
+
+export async function getUpcomingExpiries() {
+  const auth = await checkComplianceAuth('read')
+  if (!auth.success) throw new Error(auth.error)
+
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+
+  const alerts = await buildExpiryAlerts({ expiryDate: { gte: today } })
+  alerts.sort((a, b) => a.daysToExpiry - b.daysToExpiry)
+  return alerts
+}
+
+export async function getExpiredExpiries() {
+  const auth = await checkComplianceAuth('read')
+  if (!auth.success) throw new Error(auth.error)
+
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+
+  const alerts = await buildExpiryAlerts({ expiryDate: { lt: today } })
+  alerts.sort((a, b) => b.daysToExpiry - a.daysToExpiry)
+  return alerts
+}
+
 export async function recalculateAlerts() {
   const auth = await checkComplianceAuth('update')
   if (!auth.success) throw new Error(auth.error)

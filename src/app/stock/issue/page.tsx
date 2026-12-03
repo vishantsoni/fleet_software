@@ -1,11 +1,13 @@
 'use client'
 
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { IssueForm } from '@/app/stock/_components/issue-form'
 import { PageShell } from '@/components/layout/page-shell'
 
 export default function IssuePage() {
   const [open, setOpen] = useState(true)
+  const router = useRouter()
 
   return (
     <PageShell>
@@ -16,8 +18,8 @@ export default function IssuePage() {
         </div>
         <IssueForm
           open={open}
-          onClose={() => setOpen(false)}
-          onSuccess={() => { setOpen(false); window.location.reload() }}
+          onClose={() => { setOpen(false); router.push('/stock') }}
+          onSuccess={() => { setOpen(false); router.push('/stock') }}
         />
       </div>
     </PageShell>

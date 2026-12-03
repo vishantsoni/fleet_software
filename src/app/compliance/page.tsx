@@ -1,8 +1,7 @@
 import { Suspense } from 'react'
 import { ComplianceDashboard } from './_components/compliance-dashboard'
-import { ExpiryAlerts } from './_components/expiry-alerts'
-import { Button } from '@/components/ui/button'
-import { RefreshCw } from 'lucide-react'
+import { UpcomingExpiries } from './_components/upcoming-expiries'
+import { RecalculateButton } from './_components/recalculate-button'
 
 export default function CompliancePage() {
   return (
@@ -12,12 +11,7 @@ export default function CompliancePage() {
           <h1 className="text-3xl font-bold">Compliance & Expiry Tracker</h1>
           <p className="text-muted-foreground">Monitor document expiry across fleet and drivers</p>
         </div>
-        <form action="/api/compliance/recalculate" method="POST">
-          <Button type="submit" variant="outline">
-            <RefreshCw className="mr-2 h-4 w-4" />
-            Recalculate Alerts
-          </Button>
-        </form>
+        <RecalculateButton />
       </div>
 
       <Suspense fallback={<div>Loading compliance data...</div>}>
@@ -27,15 +21,19 @@ export default function CompliancePage() {
   )
 }
 
-import { getExpiryAlerts } from '@/server/actions/compliance'
+import { getExpiryAlerts, getUpcomingExpiries, getExpiredExpiries } from '@/server/actions/compliance'
 
 async function ComplianceContent() {
-  const alerts = await getExpiryAlerts()
+  const [alerts, upcoming, expired] = await Promise.all([
+    getExpiryAlerts(),
+    getUpcomingExpiries(),
+    getExpiredExpiries(),
+  ])
 
   return (
     <div className="space-y-6">
       <ComplianceDashboard alerts={alerts} />
-      <ExpiryAlerts alerts={alerts} />
+      <UpcomingExpiries upcoming={upcoming} expired={expired} />
     </div>
   )
 }

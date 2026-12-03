@@ -29,6 +29,7 @@ export function TransferForm({ open, onClose, onSuccess }: TransferFormProps) {
     fromWarehouseId: '',
     toWarehouseId: '',
     quantity: 0,
+    movementDate: new Date().toISOString().slice(0, 10),
     notes: '',
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -76,6 +77,7 @@ export function TransferForm({ open, onClose, onSuccess }: TransferFormProps) {
           fromWarehouseId: formData.fromWarehouseId,
           toWarehouseId: formData.toWarehouseId,
           quantity: Number(formData.quantity),
+          movementDate: formData.movementDate || null,
           notes: formData.notes || null,
         }),
       })
@@ -140,6 +142,10 @@ export function TransferForm({ open, onClose, onSuccess }: TransferFormProps) {
             <Label htmlFor="quantity">Quantity *</Label>
             <Input id="quantity" type="number" step="0.01" value={formData.quantity} onChange={(e) => handleChange('quantity', parseFloat(e.target.value) || 0)} disabled={loading} />
             {errors.quantity && <p className="text-sm text-destructive">{errors.quantity}</p>}
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="movementDate">Date *</Label>
+            <Input id="movementDate" type="date" value={formData.movementDate} max={new Date().toISOString().slice(0, 10)} onChange={(e) => handleChange('movementDate', e.target.value)} disabled={loading} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="notes">Notes</Label>

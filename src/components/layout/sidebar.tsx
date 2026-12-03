@@ -25,6 +25,7 @@ import {
   UserCog,
   Download,
   Box,
+  History,
 } from 'lucide-react'
 import {
   Sheet,
@@ -54,6 +55,7 @@ const navItems = [
   { href: '/exports', label: 'Exports', icon: Download, permission: 'exports', action: 'read' },
   { href: '/roles', label: 'Roles', icon: ShieldCheck, permission: 'roles', action: 'read', adminOnly: true },
   { href: '/staff', label: 'Staff', icon: UserCog, permission: 'staff', action: 'read', adminOnly: true },
+  { href: '/audit-logs', label: 'Audit Logs', icon: History, permission: 'audit_logs', action: 'read', adminOnly: true },
 ]
 
 interface NavListProps {

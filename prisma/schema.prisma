@@ -76,6 +76,29 @@ enum DriverAttendanceStatus {
   ABSENT
 }
 
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  entityType String
+  entityId  String
+  action    AuditAction
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  changes   Json?
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
 model User {
   id            String    @id @default(cuid())
   email         String    @unique
@@ -87,6 +110,8 @@ model User {
   passwordHash  String
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+  deletedById   String?
   assignedRole  Role?     @relation(fields: [roleId], references: [id], onDelete: SetNull)
 
   createdTrips  Trip[]                  @relation("TripCreatedBy")
@@ -96,7 +121,9 @@ model User {
   advances         StaffAdvance[]
   salaryPayments   StaffSalaryPayment[]
   attendance       StaffAttendance[]
+  auditLogs        AuditLog[]
 
+  @@index([deletedAt])
   @@map("users")
 }
 
@@ -108,9 +135,12 @@ model Role {
   isSystem    Boolean  @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+  deletedById String?
 
   users User[]
 
+  @@index([deletedAt])
   @@map("roles")
 }
 
@@ -121,6 +151,10 @@ model BankAccount {
   isActive      Boolean  @default(true)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+  deletedAt     DateTime?
+  deletedById   String?
+  createdById   String?
+  updatedById   String?
 
   trips    Trip[]
   expenses Expense[]
@@ -131,6 +165,7 @@ model BankAccount {
 
   @@unique([bankName, accountNumber])
   @@index([isActive])
+  @@index([deletedAt])
   @@map("bank_accounts")
 }
 
@@ -144,9 +179,14 @@ model Customer {
   address       String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+  deletedById   String?
+  createdById   String?
+  updatedById   String?
 
   trips         Trip[]
 
+  @@index([deletedAt])
   @@map("customers")
 }
 
@@ -159,9 +199,14 @@ model Workshop {
   email         String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+  deletedById   String?
+  createdById   String?
+  updatedById   String?
 
   maintenanceJobs MaintenanceJob[]
 
+  @@index([deletedAt])
   @@map("workshops")
 }
 
@@ -179,6 +224,10 @@ model Vehicle {
   status              String    @default("ACTIVE")
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
+  deletedAt           DateTime?
+  deletedById         String?
+  createdById         String?
+  updatedById         String?
 
   trips              Trip[]
   fuelEntries        FuelEntry[]
@@ -192,6 +241,7 @@ model Vehicle {
   @@index([vehicleNo])
   @@index([status])
   @@index([ownerType])
+  @@index([deletedAt])
   @@map("vehicles")
 }
 
@@ -203,12 +253,18 @@ model StaffAdvance {
   advanceDate DateTime @default(now())
   notes       String?
   createdAt   DateTime @default(now())
+  updatedAt   DateTime? @updatedAt
+  deletedAt   DateTime?
+  deletedById String?
+  createdById String?
+  updatedById String?
 
   staff User @relation(fields: [staffId], references: [id], onDelete: Cascade)
   bankAccount BankAccount? @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
 
   @@index([staffId, advanceDate])
   @@index([bankAccountId])
+  @@index([deletedAt])
   @@map("staff_advances")
 }
 
@@ -224,11 +280,17 @@ model StaffSalaryPayment {
   netSalary          Decimal  @db.Decimal(10, 2)
   paidAt             DateTime @default(now())
   createdAt          DateTime @default(now())
+  updatedAt          DateTime? @updatedAt
+  deletedAt          DateTime?
+  deletedById        String?
+  createdById        String?
+  updatedById        String?
 
   staff User @relation(fields: [staffId], references: [id], onDelete: Cascade)
 
   @@unique([staffId, salaryYear, salaryMonth])
   @@index([staffId, salaryYear, salaryMonth])
+  @@index([deletedAt])
   @@map("staff_salary_payments")
 }
 
@@ -239,10 +301,15 @@ model StaffAttendance {
   status         DriverAttendanceStatus
   createdAt      DateTime               @default(now())
   updatedAt      DateTime               @updatedAt
+  deletedAt      DateTime?
+  deletedById    String?
+  createdById    String?
+  updatedById    String?
 
   staff User @relation(fields: [staffId], references: [id], onDelete: Cascade)
 
   @@unique([staffId, attendanceDate])
+  @@index([deletedAt])
   @@map("staff_attendance")
 }
 model Driver {
@@ -257,6 +324,10 @@ model Driver {
   status        String    @default("ACTIVE")
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+  deletedById   String?
+  createdById   String?
+  updatedById   String?
 
   trips              Trip[]
   driverDocuments    DriverDocument[]
@@ -274,6 +345,7 @@ model Driver {
 
   @@index([fullName])
   @@index([status])
+  @@index([deletedAt])
   @@map("drivers")
 }
 
@@ -285,12 +357,18 @@ model DriverAdvance {
   advanceDate   DateTime @default(now())
   notes         String?
   createdAt     DateTime @default(now())
+  updatedAt     DateTime? @updatedAt
+  deletedAt     DateTime?
+  deletedById   String?
+  createdById   String?
+  updatedById   String?
 
   driver      Driver       @relation(fields: [driverId], references: [id], onDelete: Cascade)
   bankAccount BankAccount? @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
 
   @@index([driverId, advanceDate])
   @@index([bankAccountId])
+  @@index([deletedAt])
   @@map("driver_advances")
 }
 
@@ -307,11 +385,17 @@ model DriverSalaryPayment {
   netSalary          Decimal  @db.Decimal(10, 2)
   paidAt             DateTime @default(now())
   createdAt          DateTime @default(now())
+  updatedAt          DateTime? @updatedAt
+  deletedAt          DateTime?
+  deletedById        String?
+  createdById        String?
+  updatedById        String?
 
   driver Driver @relation(fields: [driverId], references: [id], onDelete: Cascade)
 
   @@unique([driverId, salaryYear, salaryMonth])
   @@index([driverId, salaryYear, salaryMonth])
+  @@index([deletedAt])
   @@map("driver_salary_payments")
 }
 
@@ -322,10 +406,15 @@ model DriverAttendance {
   status         DriverAttendanceStatus
   createdAt      DateTime               @default(now())
   updatedAt      DateTime               @updatedAt
+  deletedAt      DateTime?
+  deletedById    String?
+  createdById    String?
+  updatedById    String?
 
   driver Driver @relation(fields: [driverId], references: [id], onDelete: Cascade)
 
   @@unique([driverId, attendanceDate])
+  @@index([deletedAt])
   @@map("driver_attendance")
 }
 
@@ -336,10 +425,16 @@ model DriverVehicleExpense {
   amount      Decimal  @db.Decimal(10, 2)
   notes       String?
   createdAt   DateTime @default(now())
+  updatedAt   DateTime? @updatedAt
+  deletedAt   DateTime?
+  deletedById String?
+  createdById String?
+  updatedById String?
 
   driver Driver @relation(fields: [driverId], references: [id], onDelete: Cascade)
 
   @@index([driverId, expenseDate])
+  @@index([deletedAt])
   @@map("driver_vehicle_expenses")
 }
 
@@ -350,10 +445,16 @@ model DriverMiscDeduction {
   amount       Decimal  @db.Decimal(10, 2)
   notes        String?
   createdAt    DateTime @default(now())
+  updatedAt    DateTime? @updatedAt
+  deletedAt    DateTime?
+  deletedById  String?
+  createdById  String?
+  updatedById  String?
 
   driver Driver @relation(fields: [driverId], references: [id], onDelete: Cascade)
 
   @@index([driverId, deductionDate])
+  @@index([deletedAt])
   @@map("driver_misc_deductions")
 }
 
@@ -380,8 +481,11 @@ model Trip {
   notes           String?
   assignedBy      String?
   createdById     String?
+  updatedById     String?
+  deletedById     String?
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
+  deletedAt       DateTime?
 
   // Package / rental fields
   rentalDays      Int?
@@ -405,6 +509,7 @@ model Trip {
   @@index([tripDate])
   @@index([status])
   @@index([tripType])
+  @@index([deletedAt])
   @@map("trips")
 }
 
@@ -424,6 +529,10 @@ model Expense {
   quantityKg    Decimal?    @db.Decimal(10, 2)
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
+  deletedAt     DateTime?
+  deletedById   String?
+  createdById   String?
+  updatedById   String?
 
   vehicle     Vehicle?     @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
   driver      Driver?      @relation(fields: [driverId], references: [id], onDelete: SetNull)
@@ -433,6 +542,7 @@ model Expense {
   @@index([vehicleId, expenseDate])
   @@index([driverId, expenseDate])
   @@index([bankAccountId])
+  @@index([deletedAt])
   @@map("expenses")
 }
 
@@ -450,8 +560,11 @@ model FuelEntry {
   kmSinceLastFill Decimal    @db.Decimal(10, 2)
   fuelEconomy     Decimal?   @db.Decimal(10, 2)
   createdById     String?
+  updatedById     String?
+  deletedById     String?
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
+  deletedAt       DateTime?
 
   vehicle      Vehicle      @relation(fields: [vehicleId], references: [id])
   driver       Driver?      @relation(fields: [driverId], references: [id], onDelete: SetNull)
@@ -462,6 +575,7 @@ model FuelEntry {
   @@index([driverId])
   @@index([bankAccountId])
   @@index([entryDate])
+  @@index([deletedAt])
   @@map("fuel_entries")
 }
 
@@ -479,8 +593,11 @@ model MaintenanceJob {
   description     String?
   invoiceUrl      String?
   createdById     String?
+  updatedById     String?
+  deletedById     String?
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
+  deletedAt       DateTime?
 
   vehicle      Vehicle   @relation(fields: [vehicleId], references: [id])
   driver       Driver?   @relation(fields: [driverId], references: [id], onDelete: SetNull)
@@ -490,6 +607,7 @@ model MaintenanceJob {
   @@index([vehicleId, jobDate])
   @@index([jobDate])
   @@index([driverId])
+  @@index([deletedAt])
   @@map("maintenance_jobs")
 }
 
@@ -511,6 +629,10 @@ model Tyre {
   status          String     @default("FITTED")
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
+  deletedAt       DateTime?
+  deletedById     String?
+  createdById     String?
+  updatedById     String?
 
   vehicle     Vehicle      @relation(fields: [vehicleId], references: [id])
   driver      Driver?      @relation(fields: [driverId], references: [id], onDelete: SetNull)
@@ -520,6 +642,7 @@ model Tyre {
   @@index([driverId])
   @@index([bankAccountId])
   @@index([status])
+  @@index([deletedAt])
   @@map("tyres")
 }
 
@@ -542,6 +665,10 @@ model Battery {
   status          String     @default("FITTED")
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
+  deletedAt       DateTime?
+  deletedById     String?
+  createdById     String?
+  updatedById     String?
 
   vehicle Vehicle @relation(fields: [vehicleId], references: [id])
   driver  Driver? @relation(fields: [driverId], references: [id], onDelete: SetNull)
@@ -549,6 +676,7 @@ model Battery {
   @@index([vehicleId])
   @@index([driverId])
   @@index([status])
+  @@index([deletedAt])
   @@map("batteries")
 }
 
@@ -566,12 +694,17 @@ model DriverDocument {
   fileUrl         String?
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
+  deletedAt       DateTime?
+  deletedById     String?
+  createdById     String?
+  updatedById     String?
 
   driver Driver @relation(fields: [driverId], references: [id])
 
   @@index([driverId, documentType])
   @@index([expiryDate])
   @@index([alertStatus])
+  @@index([deletedAt])
   @@map("driver_documents")
 }
 
@@ -588,13 +721,18 @@ model VehicleDocument {
   daysToExpiry    Int?
   fileUrl         String?
   createdAt       DateTime       @default(now())
-  updatedAt       DateTime   @updatedAt
+  updatedAt       DateTime       @updatedAt
+  deletedAt       DateTime?
+  deletedById     String?
+  createdById     String?
+  updatedById     String?
 
   vehicle Vehicle @relation(fields: [vehicleId], references: [id])
 
   @@index([vehicleId, documentType])
   @@index([expiryDate])
   @@index([alertStatus])
+  @@index([deletedAt])
   @@map("vehicle_documents")
 }
 
@@ -618,12 +756,17 @@ model Warehouse {
   isActive      Boolean  @default(true)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+  deletedAt     DateTime?
+  deletedById   String?
+  createdById   String?
+  updatedById   String?
 
   stockItems StockItem[]
   movements  StockMovement[] @relation("WarehouseMovements")
 
   @@index([name])
   @@index([isActive])
+  @@index([deletedAt])
   @@map("warehouses")
 }
 
@@ -641,6 +784,10 @@ model Part {
   isActive       Boolean  @default(true)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+  deletedById    String?
+  createdById    String?
+  updatedById    String?
 
   stockItems StockItem[]
   movements  StockMovement[] @relation("PartMovements")
@@ -648,6 +795,7 @@ model Part {
   @@index([partNo])
   @@index([category])
   @@index([isActive])
+  @@index([deletedAt])
   @@map("parts")
 }
 
@@ -660,6 +808,10 @@ model StockItem {
   lastMovementDate DateTime?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
+  deletedAt        DateTime?
+  deletedById      String?
+  createdById      String?
+  updatedById      String?
 
   part      Part      @relation(fields: [partId], references: [id], onDelete: Cascade)
   warehouse Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
@@ -668,6 +820,7 @@ model StockItem {
   @@unique([partId, warehouseId])
   @@index([warehouseId])
   @@index([partId])
+  @@index([deletedAt])
   @@map("stock_items")
 }
 
@@ -688,7 +841,11 @@ model StockMovement {
   toWarehouseId   String?
   notes          String?
   createdById    String
+  updatedById    String?
+  deletedById    String?
   createdAt      DateTime   @default(now())
+  updatedAt      DateTime?  @updatedAt
+  deletedAt      DateTime?
 
   stockItem StockItem   @relation("StockItemMovements", fields: [stockItemId], references: [id], onDelete: Cascade)
   part      Part        @relation("PartMovements", fields: [partId], references: [id])
@@ -702,5 +859,6 @@ model StockMovement {
   @@index([partId, createdAt])
   @@index([referenceType, referenceId])
   @@index([type, createdAt])
+  @@index([deletedAt])
   @@map("stock_movements")
 }

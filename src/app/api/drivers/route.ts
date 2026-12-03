@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import prisma from '@/lib/prisma'
+import { prisma, createPrismaWithUser } from '@/lib/prisma'
+import { getCurrentUserId } from '@/lib/auth'
 
 export async function GET(request: NextRequest) {
   try {
@@ -9,7 +10,7 @@ export async function GET(request: NextRequest) {
     const search = searchParams.get('search') || ''
     const status = searchParams.get('status') || ''
 
-    const where: any = {}
+    const where: any = { deletedAt: null }
 
     if (search) {
       where.OR = [
@@ -48,8 +49,15 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const userId = await getCurrentUserId()
+    if (!userId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
     const body = await request.json()
-    const driver = await prisma.driver.create({
+    const tx = createPrismaWithUser(userId)
+    
+    const driver = await tx.driver.create({
       data: {
         fullName: body.fullName,
         licenseNumber: body.licenseNumber,
@@ -67,5 +75,65 @@ export async function POST(request: NextRequest) {
     })
   } catch (error) {
     return NextResponse.json({ error: 'Failed to create driver' }, { status: 500 })
+  }
+}
+
+export async function PUT(request: NextRequest) {
+  try {
+    const userId = await getCurrentUserId()
+    if (!userId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const body = await request.json()
+    const { id, ...data } = body
+    
+    if (!id) {
+      return NextResponse.json({ error: 'Driver ID required' }, { status: 400 })
+    }
+
+    const tx = createPrismaWithUser(userId)
+    
+    const driver = await tx.driver.update({
+      where: { id, deletedAt: null },
+      data: {
+        ...data,
+        licenseExpiry: data.licenseExpiry ? new Date(data.licenseExpiry) : undefined,
+      },
+    })
+
+    return NextResponse.json({
+      ...driver,
+      baseSalary: Number(driver.baseSalary),
+    })
+  } catch (error) {
+    return NextResponse.json({ error: 'Failed to update driver' }, { status: 500 })
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const userId = await getCurrentUserId()
+    if (!userId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const searchParams = request.nextUrl.searchParams
+    const id = searchParams.get('id')
+    
+    if (!id) {
+      return NextResponse.json({ error: 'Driver ID required' }, { status: 400 })
+    }
+
+    const tx = createPrismaWithUser(userId)
+    
+    await tx.driver.update({
+      where: { id, deletedAt: null },
+      data: { deletedAt: new Date(), deletedById: userId },
+    })
+
+    return NextResponse.json({ success: true })
+  } catch (error) {
+    return NextResponse.json({ error: 'Failed to delete driver' }, { status: 500 })
   }
 }

@@ -35,6 +35,7 @@ export function IssueForm({ open, onClose, onSuccess }: IssueFormProps) {
     quantity: 0,
     vehicleId: '',
     driverId: '',
+    movementDate: new Date().toISOString().slice(0, 10),
     notes: '',
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -85,6 +86,7 @@ export function IssueForm({ open, onClose, onSuccess }: IssueFormProps) {
           quantity: Number(formData.quantity),
           vehicleId: formData.vehicleId || null,
           driverId: formData.driverId || null,
+          movementDate: formData.movementDate || null,
           notes: formData.notes || null,
         }),
       })
@@ -137,6 +139,10 @@ export function IssueForm({ open, onClose, onSuccess }: IssueFormProps) {
             <Label htmlFor="quantity">Quantity *</Label>
             <Input id="quantity" type="number" step="0.01" value={formData.quantity} onChange={(e) => handleChange('quantity', parseFloat(e.target.value) || 0)} disabled={loading} />
             {errors.quantity && <p className="text-sm text-destructive">{errors.quantity}</p>}
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="movementDate">Date *</Label>
+            <Input id="movementDate" type="date" value={formData.movementDate} max={new Date().toISOString().slice(0, 10)} onChange={(e) => handleChange('movementDate', e.target.value)} disabled={loading} />
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">

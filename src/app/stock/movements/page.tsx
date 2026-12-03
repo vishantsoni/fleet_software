@@ -10,6 +10,7 @@ import { MovementsTable } from '../_components/movements-table'
 import { EditPurchaseForm } from '../_components/edit-purchase-form'
 import { EditIssueForm } from '../_components/edit-issue-form'
 import { EditTransferForm } from '../_components/edit-transfer-form'
+import { useToast } from '@/components/ui/toast'
 import { listStockMovements } from '@/server/actions/stock'
 
 interface MovementRow {
@@ -38,6 +39,8 @@ export default function MovementsPage({ searchParams }: { searchParams: Promise<
   const [loading, setLoading] = useState(false)
   const [editingMovement, setEditingMovement] = useState<MovementRow | null>(null)
   const [editOpen, setEditOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const { toast } = useToast()
   const limit = 20
 
   useEffect(() => {
@@ -93,6 +96,24 @@ export default function MovementsPage({ searchParams }: { searchParams: Promise<
     window.location.reload()
   }
 
+  async function handleDelete(movement: MovementRow) {
+    if (!confirm('Are you sure you want to delete this movement? Stock levels will be adjusted.')) return
+    setDeleting(true)
+    try {
+      const res = await fetch(`/api/stock/movements/${movement.id}`, { method: 'DELETE' })
+      if (!res.ok) {
+        const err = await res.json()
+        throw new Error(err.error || 'Failed to delete movement')
+      }
+      toast({ title: 'Movement Deleted', description: 'Stock levels adjusted' })
+      window.location.reload()
+    } catch (err) {
+      toast({ title: 'Error', description: err instanceof Error ? err.message : 'An error occurred', variant: 'destructive' })
+    } finally {
+      setDeleting(false)
+    }
+  }
+
   return (
     <PageShell>
       <div className="space-y-6">
@@ -110,7 +131,7 @@ export default function MovementsPage({ searchParams }: { searchParams: Promise<
         {loading ? (
           <div>Loading movements...</div>
         ) : (
-          <MovementsTable items={movements} onEdit={(m) => { setEditingMovement(m); setEditOpen(true) }} />
+          <MovementsTable items={movements} onEdit={(m) => { setEditingMovement(m); setEditOpen(true) }} onDelete={(m) => void handleDelete(m)} disabled={deleting} />
         )}
 
         {editOpen && editingMovement && EditFormFor(editingMovement)}

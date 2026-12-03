@@ -35,9 +35,11 @@ const TYPE_LABELS: Record<string, { label: string; variant: 'default' | 'outline
 interface MovementsTableProps {
   items: MovementRow[]
   onEdit?: (movement: MovementRow) => void
+  onDelete?: (movement: MovementRow) => void
+  disabled?: boolean
 }
 
-export function MovementsTable({ items, onEdit }: MovementsTableProps) {
+export function MovementsTable({ items, onEdit, onDelete, disabled }: MovementsTableProps) {
   if (items.length === 0) {
     return (
       <div className="text-center py-8 text-muted-foreground border rounded-md">
@@ -87,7 +89,20 @@ export function MovementsTable({ items, onEdit }: MovementsTableProps) {
                 <td className="p-3">{m.createdBy.name || m.createdBy.email || '—'}</td>
                 <td className="p-3 text-center">
                   {canEdit && onEdit ? (
-                    <Button variant="ghost" size="sm" onClick={() => onEdit(m)}>Edit</Button>
+                    <div className="flex items-center justify-center gap-1">
+                      <Button variant="ghost" size="sm" onClick={() => onEdit(m)} disabled={disabled}>Edit</Button>
+                      {onDelete && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-red-600 hover:text-red-600"
+                          onClick={() => onDelete(m)}
+                          disabled={disabled}
+                        >
+                          Delete
+                        </Button>
+                      )}
+                    </div>
                   ) : (
                     <span className="text-xs text-muted-foreground">—</span>
                   )}
