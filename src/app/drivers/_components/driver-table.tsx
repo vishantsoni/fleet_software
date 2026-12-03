@@ -24,6 +24,7 @@ import {
 } from '@tanstack/react-table'
 import { ArrowUpDown, Pencil, Trash2, FileText, Banknote } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { formatCurrency } from '@/server/utils/formatters'
 
 type Driver = {
   id: string
@@ -32,6 +33,8 @@ type Driver = {
   licenseExpiry: string | Date
   phone: string | null
   status: string
+  monthlySalary: number
+  advancePay: number
 }
 
 interface DriverTableProps {
@@ -86,6 +89,34 @@ export function DriverTable({ data }: DriverTableProps) {
           </Badge>
         )
       },
+    },
+    {
+      accessorKey: 'monthlySalary',
+      header: ({ column }) => (
+        <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}>
+          Monthly Salary
+          <ArrowUpDown className="ml-2 h-4 w-4" />
+        </Button>
+      ),
+      cell: ({ row }) => (
+        <span className="text-right block">
+          {formatCurrency(row.getValue('monthlySalary'))}
+        </span>
+      ),
+    },
+    {
+      accessorKey: 'advancePay',
+      header: ({ column }) => (
+        <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}>
+          Advance Pay
+          <ArrowUpDown className="ml-2 h-4 w-4" />
+        </Button>
+      ),
+      cell: ({ row }) => (
+        <span className="text-right block">
+          {formatCurrency(row.getValue('advancePay'))}
+        </span>
+      ),
     },
     {
       id: 'actions',
@@ -226,6 +257,12 @@ export function DriverTable({ data }: DriverTableProps) {
                 </div>
                 <div>
                   <span className="text-muted-foreground">License Expiry:</span> {new Date(driver.licenseExpiry).toLocaleDateString()}
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Monthly Salary:</span> {formatCurrency(driver.monthlySalary)}
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Advance Pay:</span> {formatCurrency(driver.advancePay)}
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-2 pt-2 border-t">

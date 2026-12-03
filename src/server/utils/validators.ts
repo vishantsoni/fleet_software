@@ -64,6 +64,7 @@ export const TripSchema = z.object({
   advance: z.number().nonnegative().multipleOf(0.01).default(0),
   commissionDeduct: z.number().nonnegative().multipleOf(0.01).default(0),
   narration: z.string().trim().max(1000).optional().nullable(),
+  assignedBy: z.string().trim().max(100).optional().nullable(),
   // Package fields
   rentalDays: z.number().int().nonnegative().optional().nullable(),
   includedKm: z.number().nonnegative().multipleOf(0.01).optional().nullable(),
@@ -233,4 +234,58 @@ export const UpdateDocumentSchema = DocumentSchema.partial().superRefine((docume
       message: 'Please enter the document type',
     })
   }
+})
+
+export const WarehouseSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  code: z.string().trim().min(1).max(20).toUpperCase().optional().nullable(),
+  address: z.string().max(300).optional().nullable(),
+  phone: z.string().max(20).optional().nullable(),
+  contactPerson: z.string().max(100).optional().nullable(),
+  email: z.string().email().max(100).optional().nullable(),
+  isActive: z.boolean().default(true),
+})
+
+export const CreateWarehouseSchema = WarehouseSchema
+export const UpdateWarehouseSchema = WarehouseSchema.partial()
+
+export const PartSchema = z.object({
+  partNo: z.string().trim().min(1).max(50).toUpperCase(),
+  name: z.string().trim().min(1).max(150),
+  description: z.string().max(500).optional().nullable(),
+  category: z.string().trim().max(100).optional().nullable(),
+  unit: z.enum(['NOS', 'KG', 'LTR', 'PCS', 'SET']).default('NOS'),
+  minStockLevel: z.number().nonnegative().multipleOf(0.01).default(0),
+  reorderLevel: z.number().nonnegative().multipleOf(0.01).default(0),
+  defaultCost: z.number().nonnegative().multipleOf(0.01).default(0),
+  vendorName: z.string().max(150).optional().nullable(),
+  isActive: z.boolean().default(true),
+})
+
+export const CreatePartSchema = PartSchema
+export const UpdatePartSchema = PartSchema.partial()
+
+export const PurchaseStockSchema = z.object({
+  partId: z.string().min(1),
+  warehouseId: z.string().min(1),
+  quantity: z.number().positive().multipleOf(0.01),
+  unitCost: z.number().nonnegative().multipleOf(0.01).optional().nullable(),
+  notes: z.string().max(500).optional().nullable(),
+})
+
+export const IssueStockSchema = z.object({
+  partId: z.string().min(1),
+  warehouseId: z.string().min(1),
+  quantity: z.number().positive().multipleOf(0.01),
+  vehicleId: z.string().optional().nullable(),
+  driverId: z.string().optional().nullable(),
+  notes: z.string().max(500).optional().nullable(),
+})
+
+export const TransferStockSchema = z.object({
+  partId: z.string().min(1),
+  fromWarehouseId: z.string().min(1),
+  toWarehouseId: z.string().min(1),
+  quantity: z.number().positive().multipleOf(0.01),
+  notes: z.string().max(500).optional().nullable(),
 })

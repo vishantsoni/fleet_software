@@ -49,6 +49,19 @@ export async function GET(request: NextRequest, { params }: { params: { resource
     return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
   }
 
+  const permissions = session.user.permissions || []
+  const resource = params.resource
+  const hasPermission = session.user.role === 'ADMIN' 
+    || permissions.includes('*') 
+    || permissions.includes(`${resource}:read`) 
+    || permissions.includes(`${resource}:*`)
+    || permissions.includes('exports:read')
+    || permissions.includes('exports:*')
+  
+  if (!hasPermission) {
+    return NextResponse.json({ error: 'Insufficient permissions to export this data.' }, { status: 403 })
+  }
+
   try {
     const searchParams = request.nextUrl.searchParams
 
@@ -179,6 +192,7 @@ export async function GET(request: NextRequest, { params }: { params: { resource
         { header: 'Driver', key: 'driver', width: 24 },
         { header: 'Party Name', key: 'partyName', width: 24 },
         { header: 'Docket No', key: 'socketNo', width: 18 },
+        { header: 'Assigned By', key: 'assignedBy', width: 20 },
         { header: 'POD Status', key: 'podStatus', width: 16 },
         { header: 'Origin', key: 'origin', width: 22 },
         { header: 'Destination', key: 'destination', width: 22 },
@@ -199,6 +213,7 @@ export async function GET(request: NextRequest, { params }: { params: { resource
           driver: trip.driver.fullName,
           partyName: trip.partyName || trip.customer?.name || '',
           socketNo: trip.socketNo,
+          assignedBy: trip.assignedBy || '',
           podStatus: trip.podStatus,
           origin: trip.origin,
           destination: trip.destination,

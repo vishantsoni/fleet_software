@@ -78,6 +78,17 @@ export function AnalyticsContent({ data }: AnalyticsContentProps) {
     vehicleCount: 0,
     activeVehicleCount: 0,
     activeDriverCount: 0,
+    driverSalaryCost: 0,
+    staffSalaryCost: 0,
+    breakdown: {
+      fuel: 0,
+      maintenance: 0,
+      tyres: 0,
+      expenses: 0,
+      batteries: 0,
+      driverSalary: 0,
+      staffSalary: 0,
+    },
   }
 
   const chartData = analyticsData?.chartData || []

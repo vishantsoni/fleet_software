@@ -1,11 +1,28 @@
 'use server'
 
+import { getServerSession } from 'next-auth'
+import { authOptions } from '@/server/auth/options'
 import { z } from 'zod'
 import prisma from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { CreateMaintenanceJobSchema, UpdateMaintenanceJobSchema } from '@/server/utils/validators'
+import { requirePermission } from '@/lib/permissions'
+
+async function checkAuth(action: 'read' | 'create' | 'update' | 'delete') {
+  const session = await getServerSession(authOptions)
+  if (!session) {
+    return { success: false, error: 'Authentication required', session: null }
+  }
+  if (!requirePermission(session.user.permissions || [], 'maintenance', action, session.user.role)) {
+    return { success: false, error: `Insufficient permissions to ${action} maintenance jobs`, session: null }
+  }
+  return { success: true, session }
+}
 
 export async function createMaintenanceJobAction(input: z.infer<typeof CreateMaintenanceJobSchema>) {
+  const auth = await checkAuth('create')
+  if (!auth.success) return { success: false, error: auth.error }
+
   try {
     const validated = CreateMaintenanceJobSchema.parse(input)
 
@@ -38,6 +55,9 @@ export async function createMaintenanceJobAction(input: z.infer<typeof CreateMai
 }
 
 export async function updateMaintenanceJobAction(id: string, input: z.infer<typeof UpdateMaintenanceJobSchema>) {
+  const auth = await checkAuth('update')
+  if (!auth.success) return { success: false, error: auth.error }
+
   try {
     const validated = UpdateMaintenanceJobSchema.parse(input)
 
@@ -69,6 +89,9 @@ export async function updateMaintenanceJobAction(id: string, input: z.infer<type
 }
 
 export async function deleteMaintenanceJobAction(id: string) {
+  const auth = await checkAuth('delete')
+  if (!auth.success) return { success: false, error: auth.error }
+
   try {
     const job = await prisma.maintenanceJob.delete({
       where: { id },
@@ -93,6 +116,9 @@ export async function listMaintenanceJobsAction(filters: {
   startDate?: string
   endDate?: string
 }) {
+  const auth = await checkAuth('read')
+  if (!auth.success) return { success: false, error: auth.error }
+
   try {
     const { page = 1, limit = 20, vehicleId, jobType, startDate, endDate } = filters
 
@@ -139,6 +165,9 @@ export async function listMaintenanceJobsAction(filters: {
 }
 
 export async function getMaintenanceJobAction(id: string) {
+  const auth = await checkAuth('read')
+  if (!auth.success) return { success: false, error: auth.error }
+
   try {
     const job = await prisma.maintenanceJob.findUnique({
       where: { id },

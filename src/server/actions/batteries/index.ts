@@ -1,10 +1,27 @@
 'use server'
 
+import { getServerSession } from 'next-auth'
+import { authOptions } from '@/server/auth/options'
 import prisma from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { BatterySchema } from '@/server/utils/validators'
+import { requirePermission } from '@/lib/permissions'
+
+async function checkAuth(action: 'read' | 'create' | 'update' | 'delete') {
+  const session = await getServerSession(authOptions)
+  if (!session) {
+    return { success: false, error: 'Authentication required', session: null }
+  }
+  if (!requirePermission(session.user.permissions || [], 'batteries', action, session.user.role)) {
+    return { success: false, error: `Insufficient permissions to ${action} batteries`, session: null }
+  }
+  return { success: true, session }
+}
 
 export async function fitBattery(input: unknown) {
+  const auth = await checkAuth('create')
+  if (!auth.success) throw new Error(auth.error)
+
   const data = BatterySchema.parse(input)
   const battery = await prisma.battery.create({
     data,
@@ -16,6 +33,9 @@ export async function fitBattery(input: unknown) {
 }
 
 export async function updateBattery(id: string, input: unknown) {
+  const auth = await checkAuth('update')
+  if (!auth.success) throw new Error(auth.error)
+
   const data = BatterySchema.parse(input)
   const battery = await prisma.battery.update({
     where: { id },
@@ -28,6 +48,9 @@ export async function updateBattery(id: string, input: unknown) {
 }
 
 export async function removeBattery(id: string, removalOdometer: number) {
+  const auth = await checkAuth('update')
+  if (!auth.success) throw new Error(auth.error)
+
   const battery = await prisma.battery.findUnique({ where: { id }, include: { vehicle: true, driver: true } })
   if (!battery) throw new Error('Battery not found')
   const updated = await prisma.battery.update({
@@ -40,6 +63,9 @@ export async function removeBattery(id: string, removalOdometer: number) {
 }
 
 export async function scrapBattery(id: string) {
+  const auth = await checkAuth('update')
+  if (!auth.success) throw new Error(auth.error)
+
   const battery = await prisma.battery.update({
     where: { id },
     data: { status: 'SCRAPPED' },
@@ -50,6 +76,9 @@ export async function scrapBattery(id: string) {
 }
 
 export async function deleteBattery(id: string) {
+  const auth = await checkAuth('delete')
+  if (!auth.success) throw new Error(auth.error)
+
   try {
     const battery = await prisma.battery.delete({
       where: { id },
@@ -72,6 +101,9 @@ export async function deleteBattery(id: string) {
 }
 
 export async function listBatteries(filters: { page?: number; limit?: number; vehicleId?: string; status?: string; brand?: string }) {
+  const auth = await checkAuth('read')
+  if (!auth.success) throw new Error(auth.error)
+
   const { page = 1, limit = 20, vehicleId, status, brand } = filters
   const where: any = {}
   if (vehicleId) where.vehicleId = vehicleId
@@ -85,6 +117,9 @@ export async function listBatteries(filters: { page?: number; limit?: number; ve
 }
 
 export async function getBattery(id: string) {
+  const auth = await checkAuth('read')
+  if (!auth.success) throw new Error(auth.error)
+
   const battery = await prisma.battery.findUnique({ where: { id }, include: { vehicle: true, driver: true } })
   if (!battery) throw new Error('Battery not found')
   return battery

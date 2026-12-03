@@ -124,6 +124,7 @@ export class DriverService {
     search?: string,
     status?: string
   ) {
+    const now = new Date()
     const skip = (page - 1) * limit
     const where: Record<string, unknown> = {}
 
@@ -138,7 +139,7 @@ export class DriverService {
       where.status = status
     }
 
-    const [drivers, total] = await Promise.all([
+    const [drivers, total, salaryGroups, advanceGroups] = await Promise.all([
       prisma.driver.findMany({
         where,
         skip,
@@ -146,13 +147,40 @@ export class DriverService {
         orderBy: { createdAt: 'desc' },
       }),
       prisma.driver.count({ where }),
+      prisma.driverSalaryPayment.groupBy({
+        by: ['driverId'],
+        where: { salaryYear: now.getFullYear(), salaryMonth: now.getMonth() + 1 },
+        _sum: { netSalary: true },
+      }),
+      prisma.driverAdvance.groupBy({
+        by: ['driverId'],
+        where: {
+          advanceDate: {
+            gte: new Date(now.getFullYear(), now.getMonth(), 1),
+            lte: new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999),
+          },
+        },
+        _sum: { amount: true },
+      }),
     ])
 
+    const salaryMap = new Map(
+      salaryGroups.map((g) => [g.driverId, Number(g._sum.netSalary || 0)])
+    )
+    const advanceMap = new Map(
+      advanceGroups.map((g) => [g.driverId, Number(g._sum.amount || 0)])
+    )
+
     return {
-      drivers: drivers.map((d) => ({
-        ...d,
-        baseSalary: Number(d.baseSalary),
-      })),
+      drivers: drivers.map((d) => {
+        const baseSalary = Number(d.baseSalary)
+        return {
+          ...d,
+          baseSalary,
+          monthlySalary: salaryMap.get(d.id) ?? baseSalary,
+          advancePay: advanceMap.get(d.id) ?? 0,
+        }
+      }),
       total,
     }
   }

@@ -173,6 +173,7 @@ export function TripTable({ trips, page, total }: TripTableProps) {
               <th className="p-3 text-left font-medium">Driver</th>
               <th className="p-3 text-left font-medium">Party Name</th>
               <th className="p-3 text-left font-medium">Docket No</th>
+              <th className="p-3 text-left font-medium">Assigned By</th>
               <th className="p-3 text-center font-medium">POD Status</th>
               <th className="p-3 text-left font-medium">Origin</th>
               <th className="p-3 text-left font-medium">Destination</th>
@@ -190,7 +191,7 @@ export function TripTable({ trips, page, total }: TripTableProps) {
           <tbody>
             {trips.length === 0 ? (
               <tr>
-                <td colSpan={17} className="p-6 text-center text-muted-foreground">
+                <td colSpan={18} className="p-6 text-center text-muted-foreground">
                   No trips found
                 </td>
               </tr>
@@ -214,6 +215,7 @@ export function TripTable({ trips, page, total }: TripTableProps) {
                   <td className="p-3">{trip.driver?.fullName || trip.driverId}</td>
                   <td className="p-3">{trip.partyName || trip.customer?.name || '-'}</td>
                   <td className="p-3">{trip.socketNo || '-'}</td>
+                  <td className="p-3">{trip.assignedBy || '-'}</td>
                   <td className="p-3 text-center">
                     <Badge
                       variant={
@@ -287,6 +289,9 @@ export function TripTable({ trips, page, total }: TripTableProps) {
                 </div>
                 <div>
                   <span className="text-muted-foreground">Route:</span> {trip.origin} → {trip.destination}
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Assigned By:</span> {trip.assignedBy || '-'}
                 </div>
                 <div className="flex justify-between">
                   <div>

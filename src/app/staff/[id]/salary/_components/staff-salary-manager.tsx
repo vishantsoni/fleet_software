@@ -163,6 +163,14 @@ export function StaffSalaryManager({ staffId, staffName, baseSalary }: StaffSala
     }
   }
 
+  const deleteAdvance = async (advance: Advance) => {
+    if (!confirm('Are you sure you want to delete this advance?')) return
+    await submitAction(
+      { action: 'delete-advance', advanceId: advance.id },
+      'Advance deleted'
+    )
+  }
+
   const settleSalary = async () => {
     await submitAction({ action: 'settle-salary' }, 'Salary marked as paid')
   }
@@ -331,6 +339,7 @@ export function StaffSalaryManager({ staffId, staffName, baseSalary }: StaffSala
                       <th className="p-2 font-medium">Reason / Note</th>
                       <th className="p-2 font-medium">Bank Account</th>
                       <th className="p-2 text-right font-medium">Amount</th>
+                      <th className="p-2 text-right font-medium">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -344,6 +353,20 @@ export function StaffSalaryManager({ staffId, staffName, baseSalary }: StaffSala
                             : '—'}
                         </td>
                         <td className="p-2 text-right">{money(advance.amount)}</td>
+                        <td className="p-2">
+                          <div className="flex items-center justify-end">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="text-red-600 hover:text-red-600"
+                              onClick={() => void deleteAdvance(advance)}
+                              disabled={submitting || !!summary?.salaryPayment}
+                            >
+                              Delete
+                            </Button>
+                          </div>
+                        </td>
                       </tr>
                     ))}
                   </tbody>

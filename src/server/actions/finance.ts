@@ -1,10 +1,38 @@
 'use server'
 
+import { getServerSession } from 'next-auth'
+import { authOptions } from '@/server/auth/options'
 import { revalidatePath } from 'next/cache'
 import prisma from '@/lib/prisma'
 import { BankAccountSchema, ExpenseSchema } from '@/server/utils/validators'
+import { requirePermission } from '@/lib/permissions'
+
+async function checkExpenseAuth(action: 'read' | 'create' | 'update' | 'delete') {
+  const session = await getServerSession(authOptions)
+  if (!session) {
+    return { success: false, error: 'Authentication required', session: null }
+  }
+  if (!requirePermission(session.user.permissions || [], 'expenses', action, session.user.role)) {
+    return { success: false, error: `Insufficient permissions to ${action} expenses`, session: null }
+  }
+  return { success: true, session }
+}
+
+async function checkBankAccountAuth(action: 'read' | 'create' | 'update' | 'delete') {
+  const session = await getServerSession(authOptions)
+  if (!session) {
+    return { success: false, error: 'Authentication required', session: null }
+  }
+  if (!requirePermission(session.user.permissions || [], 'bank_accounts', action, session.user.role)) {
+    return { success: false, error: `Insufficient permissions to ${action} bank accounts`, session: null }
+  }
+  return { success: true, session }
+}
 
 export async function listBankAccountsAction(includeInactive = false) {
+  const auth = await checkBankAccountAuth('read')
+  if (!auth.success) throw new Error(auth.error)
+
   const accounts = await prisma.bankAccount.findMany({
     where: includeInactive ? undefined : { isActive: true },
     orderBy: [{ bankName: 'asc' }, { accountNumber: 'asc' }],
@@ -14,6 +42,9 @@ export async function listBankAccountsAction(includeInactive = false) {
 }
 
 export async function createBankAccountAction(input: unknown) {
+  const auth = await checkBankAccountAuth('create')
+  if (!auth.success) return { success: false, error: auth.error }
+
   const validation = BankAccountSchema.safeParse(input)
   if (!validation.success) {
     return { success: false, error: validation.error.issues[0]?.message || 'Invalid bank account details.' }
@@ -35,6 +66,9 @@ export async function createBankAccountAction(input: unknown) {
 }
 
 export async function setBankAccountActiveAction(id: string, isActive: boolean) {
+  const auth = await checkBankAccountAuth('update')
+  if (!auth.success) return { success: false, error: auth.error }
+
   try {
     await prisma.bankAccount.update({ where: { id }, data: { isActive } })
     revalidatePath('/bank-accounts')
@@ -48,6 +82,9 @@ export async function setBankAccountActiveAction(id: string, isActive: boolean) 
 }
 
 export async function listExpensesAction() {
+  const auth = await checkExpenseAuth('read')
+  if (!auth.success) throw new Error(auth.error)
+
   const expenses = await prisma.expense.findMany({
     orderBy: [{ expenseDate: 'desc' }, { createdAt: 'desc' }],
     take: 500,
@@ -67,6 +104,9 @@ export async function listExpensesAction() {
 }
 
 export async function createExpenseAction(input: unknown) {
+  const auth = await checkExpenseAuth('create')
+  if (!auth.success) return { success: false, error: auth.error }
+
   const validation = ExpenseSchema.safeParse(input)
   if (!validation.success) {
     return { success: false, error: validation.error.issues[0]?.message || 'Invalid expense details.' }
@@ -84,6 +124,9 @@ export async function createExpenseAction(input: unknown) {
 }
 
 export async function getExpenseAction(id: string) {
+  const auth = await checkExpenseAuth('read')
+  if (!auth.success) return { success: false, error: auth.error }
+
   try {
     const expense = await prisma.expense.findUnique({ where: { id } })
     if (!expense) return { success: false, error: 'Expense not found.' }
@@ -95,6 +138,9 @@ export async function getExpenseAction(id: string) {
 }
 
 export async function updateExpenseAction(id: string, input: unknown) {
+  const auth = await checkExpenseAuth('update')
+  if (!auth.success) return { success: false, error: auth.error }
+
   const validation = ExpenseSchema.safeParse(input)
   if (!validation.success) {
     return { success: false, error: validation.error.issues[0]?.message || 'Invalid expense details.' }
@@ -112,6 +158,9 @@ export async function updateExpenseAction(id: string, input: unknown) {
 }
 
 export async function deleteExpenseAction(id: string) {
+  const auth = await checkExpenseAuth('delete')
+  if (!auth.success) return { success: false, error: auth.error }
+
   try {
     await prisma.expense.delete({ where: { id } })
     revalidatePath('/expenses')

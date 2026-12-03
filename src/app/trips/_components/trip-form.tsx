@@ -71,6 +71,7 @@ export function TripForm({ trip, onClose, onSuccess }: TripFormProps) {
           advance: trip.advance ?? 0,
           commissionDeduct: trip.commissionDeduct ?? 0,
           narration: trip.narration || '',
+          assignedBy: trip.assignedBy || '',
           rentalDays: trip.rentalDays,
           includedKm: trip.includedKm,
           baseAmount: trip.baseAmount,
@@ -95,6 +96,7 @@ export function TripForm({ trip, onClose, onSuccess }: TripFormProps) {
           advance: 0,
           commissionDeduct: 0,
           narration: '',
+          assignedBy: '',
           rentalDays: undefined,
           includedKm: undefined,
           baseAmount: undefined,
@@ -362,6 +364,19 @@ export function TripForm({ trip, onClose, onSuccess }: TripFormProps) {
           />
           {errors.socketNo && (
             <p className="text-sm text-destructive">{errors.socketNo.message as string}</p>
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="assignedBy">Assigned By</Label>
+          <Input
+            id="assignedBy"
+            {...register('assignedBy')}
+            maxLength={100}
+            disabled={loading}
+          />
+          {errors.assignedBy && (
+            <p className="text-sm text-destructive">{errors.assignedBy.message as string}</p>
           )}
         </div>
 

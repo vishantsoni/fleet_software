@@ -23,6 +23,8 @@ import {
   X,
   ShieldCheck,
   UserCog,
+  Download,
+  Box,
 } from 'lucide-react'
 import {
   Sheet,
@@ -30,21 +32,28 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet'
 
+function hasPermission(permissions: string[], module: string, action: string): boolean {
+  const key = `${module}:${action}`
+  return permissions.includes(key) || permissions.includes('*') || permissions.includes(`${module}:*`)
+}
+
 const navItems = [
-  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, permission: 'dashboard' },
-  { href: '/vehicles', label: 'Vehicles', icon: Car, permission: 'vehicles' },
-  { href: '/drivers', label: 'Drivers', icon: Users, permission: 'drivers' },
-  { href: '/trips', label: 'Trips', icon: ClipboardList, permission: 'trips' },
-  { href: '/expenses', label: 'Expenses', icon: Wallet, permission: 'expenses' },
-  { href: '/bank-accounts', label: 'Bank Accounts', icon: Landmark, permission: 'bank_accounts' },
-  { href: '/fuel', label: 'Fuel', icon: Fuel, permission: 'fuel' },
-  { href: '/maintenance', label: 'Maintenance', icon: Wrench, permission: 'maintenance' },
-  { href: '/tyres', label: 'Tyres', icon: CircleDot, permission: 'tyres' },
-  { href: '/batteries', label: 'Batteries', icon: Zap, permission: 'batteries' },
-  { href: '/compliance', label: 'Compliance', icon: FileCheck, permission: 'compliance' },
-  { href: '/analytics', label: 'Analytics', icon: BarChart3, permission: 'analytics' },
-  { href: '/roles', label: 'Roles', icon: ShieldCheck, permission: 'roles', adminOnly: true },
-  { href: '/staff', label: 'Staff', icon: UserCog, permission: 'staff', adminOnly: true },
+  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, permission: 'dashboard', action: 'read' },
+  { href: '/vehicles', label: 'Vehicles', icon: Car, permission: 'vehicles', action: 'read' },
+  { href: '/drivers', label: 'Drivers', icon: Users, permission: 'drivers', action: 'read' },
+  { href: '/trips', label: 'Trips', icon: ClipboardList, permission: 'trips', action: 'read' },
+  { href: '/expenses', label: 'Expenses', icon: Wallet, permission: 'expenses', action: 'read' },
+  { href: '/bank-accounts', label: 'Bank Accounts', icon: Landmark, permission: 'bank_accounts', action: 'read' },
+  { href: '/fuel', label: 'Fuel', icon: Fuel, permission: 'fuel', action: 'read' },
+  { href: '/maintenance', label: 'Maintenance', icon: Wrench, permission: 'maintenance', action: 'read' },
+  { href: '/tyres', label: 'Tyres', icon: CircleDot, permission: 'tyres', action: 'read' },
+  { href: '/batteries', label: 'Batteries', icon: Zap, permission: 'batteries', action: 'read' },
+  { href: '/stock', label: 'Stock', icon: Box, permission: 'stock', action: 'read' },
+  { href: '/compliance', label: 'Compliance', icon: FileCheck, permission: 'compliance', action: 'read' },
+  { href: '/analytics', label: 'Analytics', icon: BarChart3, permission: 'analytics', action: 'read' },
+  { href: '/exports', label: 'Exports', icon: Download, permission: 'exports', action: 'read' },
+  { href: '/roles', label: 'Roles', icon: ShieldCheck, permission: 'roles', action: 'read', adminOnly: true },
+  { href: '/staff', label: 'Staff', icon: UserCog, permission: 'staff', action: 'read', adminOnly: true },
 ]
 
 interface NavListProps {
@@ -61,7 +70,7 @@ export function NavList({ className, onItemClick }: NavListProps) {
       {navItems.map((item) => {
         if ('adminOnly' in item && item.adminOnly && session?.user?.role !== 'ADMIN') return null
         const permissions = session?.user?.permissions || []
-        if (session?.user?.role !== 'ADMIN' && !permissions.includes('*') && !permissions.includes(item.permission)) return null
+        if (session?.user?.role !== 'ADMIN' && !permissions.includes('*') && !hasPermission(permissions, item.permission, item.action)) return null
         const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`)
         return (
           <Link key={item.href} href={item.href} onClick={onItemClick}>

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import {
   addstaffAdvance,
   addstaffVehicleExpense,
+  deleteStaffAdvance,
   deleteStaffVehicleExpense,
   getStaffSalarySummary,
   savestaffAttendance,
@@ -69,6 +70,13 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
     if (body.action === 'add-advance') {
       await addstaffAdvance(id, body, body.month)
+      return NextResponse.json({ success: true })
+    }
+    if (body.action === 'delete-advance') {
+      if (typeof body.advanceId !== 'string') {
+        return NextResponse.json({ error: 'Advance ID is required.' }, { status: 400 })
+      }
+      await deleteStaffAdvance(id, body.advanceId, body.month)
       return NextResponse.json({ success: true })
     }
     if (body.action === 'save-attendance') {

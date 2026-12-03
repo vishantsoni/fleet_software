@@ -353,3 +353,22 @@ export async function deleteStaffVehicleExpense(staffId: string, expenseId: stri
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
   revalidatePath(/staff//salary)
 }
+
+export async function deleteStaffAdvance(staffId: string, advanceId: string, monthValue: string) {
+  const period = parseSalaryMonth(monthValue)
+
+  await prisma.$transaction(async (transaction) => {
+    await ensureSalaryMonthEditable(transaction, staffId, period)
+
+    const existing = await transaction.staffAdvance.findFirst({
+      where: { id: advanceId, staffId },
+      select: { id: true },
+    })
+    if (!existing) throw new Error('Advance not found.')
+
+    await transaction.staffAdvance.delete({ where: { id: advanceId } })
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
+
+  revalidatePath(`/staff/${staffId}`)
+  revalidatePath(`/staff/${staffId}/salary`)
+}

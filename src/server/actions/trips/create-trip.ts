@@ -1,9 +1,12 @@
 'use server'
 
+import { getServerSession } from 'next-auth'
+import { authOptions } from '@/server/auth/options'
 import { z } from 'zod'
 import prisma from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { TripSchema, CreateTripSchema, UpdateTripSchema } from '@/server/utils/validators'
+import { requirePermission } from '@/lib/permissions'
 
 function calculatePackageRevenue(input: z.infer<typeof CreateTripSchema>) {
   if (input.tripType !== 'PACKAGE') return input.revenue ?? 0
@@ -19,7 +22,21 @@ function calculatePackageRevenue(input: z.infer<typeof CreateTripSchema>) {
   return baseAmount + extraAmount
 }
 
+async function checkAuth(action: 'read' | 'create' | 'update' | 'delete') {
+  const session = await getServerSession(authOptions)
+  if (!session) {
+    return { success: false, error: 'Authentication required', session: null }
+  }
+  if (!requirePermission(session.user.permissions || [], 'trips', action, session.user.role)) {
+    return { success: false, error: `Insufficient permissions to ${action} trips`, session: null }
+  }
+  return { success: true, session }
+}
+
 export async function createTrip(input: z.infer<typeof CreateTripSchema>) {
+  const auth = await checkAuth('create')
+  if (!auth.success) return { success: false, error: auth.error }
+
   try {
     const validated = CreateTripSchema.parse(input)
 
@@ -51,6 +68,9 @@ export async function createTrip(input: z.infer<typeof CreateTripSchema>) {
 }
 
 export async function updateTrip(id: string, input: z.infer<typeof UpdateTripSchema>) {
+  const auth = await checkAuth('update')
+  if (!auth.success) return { success: false, error: auth.error }
+
   try {
     const validated = UpdateTripSchema.parse(input)
 
@@ -81,6 +101,9 @@ export async function updateTripStatus(
   id: string,
   status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'
 ) {
+  const auth = await checkAuth('update')
+  if (!auth.success) return { success: false, error: auth.error }
+
   try {
     const validTransitions: Record<string, string[]> = {
       SCHEDULED: ['IN_PROGRESS', 'CANCELLED'],
@@ -136,6 +159,9 @@ export async function listTrips(filters: {
   startDate?: string
   endDate?: string
 }) {
+  const auth = await checkAuth('read')
+  if (!auth.success) return { success: false, error: auth.error }
+
   try {
     const { page = 1, limit = 20, vehicleId, driverId, status, tripType, startDate, endDate } = filters
 
@@ -185,6 +211,9 @@ export async function listTrips(filters: {
 }
 
 export async function getTrip(id: string) {
+  const auth = await checkAuth('read')
+  if (!auth.success) return { success: false, error: auth.error }
+
   try {
     const trip = await prisma.trip.findUnique({
       where: { id },

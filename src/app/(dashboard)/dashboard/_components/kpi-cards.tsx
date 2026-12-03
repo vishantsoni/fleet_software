@@ -3,7 +3,7 @@
 import { KPIs } from '@/types/analytics'
 import { formatCurrency, formatNumber } from '@/server/utils/formatters'
 import { Card } from '@/components/ui/card'
-import { BarChart3, Coins, Gauge, Map, TrendingUp, Truck, Users, Wallet } from 'lucide-react'
+import { BarChart3, Coins, Gauge, Map, TrendingUp, Truck, UserCog, Users, Wallet, WalletCards } from 'lucide-react'
 
 interface KPICardsProps {
   data?: KPIs
@@ -20,6 +20,17 @@ export function KPICards({ data }: KPICardsProps) {
     vehicleCount: 0,
     activeVehicleCount: 0,
     activeDriverCount: 0,
+    driverSalaryCost: 0,
+    staffSalaryCost: 0,
+    breakdown: {
+      fuel: 0,
+      maintenance: 0,
+      tyres: 0,
+      expenses: 0,
+      batteries: 0,
+      driverSalary: 0,
+      staffSalary: 0,
+    },
   }
 
   const kpis = data || defaultData
@@ -36,6 +47,18 @@ export function KPICards({ data }: KPICardsProps) {
       value: formatCurrency(kpis.totalCost),
       icon: Coins,
       color: 'orange',
+    },
+    {
+      label: 'Driver Salary',
+      value: formatCurrency(kpis.driverSalaryCost),
+      icon: UserCog,
+      color: 'rose',
+    },
+    {
+      label: 'Staff Salary',
+      value: formatCurrency(kpis.staffSalaryCost),
+      icon: WalletCards,
+      color: 'amber',
     },
     {
       label: 'Net Profit',
@@ -84,6 +107,8 @@ export function KPICards({ data }: KPICardsProps) {
     indigo: { card: 'border-indigo-200/80 bg-gradient-to-br from-indigo-50 to-white dark:border-indigo-900 dark:from-indigo-950/50 dark:to-card', icon: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/70 dark:text-indigo-300', label: 'text-indigo-700 dark:text-indigo-300' },
     teal: { card: 'border-teal-200/80 bg-gradient-to-br from-teal-50 to-white dark:border-teal-900 dark:from-teal-950/50 dark:to-card', icon: 'bg-teal-100 text-teal-700 dark:bg-teal-900/70 dark:text-teal-300', label: 'text-teal-700 dark:text-teal-300' },
     pink: { card: 'border-pink-200/80 bg-gradient-to-br from-pink-50 to-white dark:border-pink-900 dark:from-pink-950/50 dark:to-card', icon: 'bg-pink-100 text-pink-700 dark:bg-pink-900/70 dark:text-pink-300', label: 'text-pink-700 dark:text-pink-300' },
+    rose: { card: 'border-rose-200/80 bg-gradient-to-br from-rose-50 to-white dark:border-rose-900 dark:from-rose-950/50 dark:to-card', icon: 'bg-rose-100 text-rose-700 dark:bg-rose-900/70 dark:text-rose-300', label: 'text-rose-700 dark:text-rose-300' },
+    amber: { card: 'border-amber-200/80 bg-gradient-to-br from-amber-50 to-white dark:border-amber-900 dark:from-amber-950/50 dark:to-card', icon: 'bg-amber-100 text-amber-700 dark:bg-amber-900/70 dark:text-amber-300', label: 'text-amber-700 dark:text-amber-300' },
   }
 
   return (

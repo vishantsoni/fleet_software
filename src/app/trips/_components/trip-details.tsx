@@ -149,6 +149,7 @@ export function TripDetails({ trip }: TripDetailsProps) {
             <DetailField label="Party name" value={trip.partyName || trip.customer?.name || '-'} />
             <DetailField label="Customer" value={trip.customer?.name || '-'} />
             <DetailField label="Docket number" value={trip.socketNo || '-'} />
+            <DetailField label="Assigned by" value={trip.assignedBy || '-'} />
             <DetailField label="Origin" value={trip.origin} />
             <DetailField label="Destination" value={trip.destination} />
             <DetailField label="Total distance" value={`${formatNumber(trip.totalKm, 1)} km`} />

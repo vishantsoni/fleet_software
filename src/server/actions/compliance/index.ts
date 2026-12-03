@@ -1,16 +1,33 @@
 'use server'
 
+import { getServerSession } from 'next-auth'
+import { authOptions } from '@/server/auth/options'
 import { z } from 'zod'
 import path from 'path'
 import prisma from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { CreateDocumentSchema, UpdateDocumentSchema } from '@/server/utils/validators'
 import { calculateDaysToExpiry, calculateAlertStatus } from '@/server/utils/calculations'
+import { requirePermission } from '@/lib/permissions'
+
+async function checkComplianceAuth(action: 'read' | 'create' | 'update' | 'delete') {
+  const session = await getServerSession(authOptions)
+  if (!session) {
+    return { success: false, error: 'Authentication required', session: null }
+  }
+  if (!requirePermission(session.user.permissions || [], 'compliance', action, session.user.role)) {
+    return { success: false, error: `Insufficient permissions to ${action} compliance documents`, session: null }
+  }
+  return { success: true, session }
+}
 
 export async function createVehicleDocument(
   vehicleId: string,
   input: z.infer<typeof CreateDocumentSchema>
 ) {
+  const auth = await checkComplianceAuth('create')
+  if (!auth.success) throw new Error(auth.error)
+
   const validated = CreateDocumentSchema.parse(input)
 
   const daysToExpiry = calculateDaysToExpiry(validated.expiryDate)
@@ -35,6 +52,9 @@ export async function createVehicleDocument(
 }
 
 export async function deleteVehicleDocument(id: string) {
+  const auth = await checkComplianceAuth('delete')
+  if (!auth.success) throw new Error(auth.error)
+
   const document = await prisma.vehicleDocument.findUnique({ where: { id } })
   if (!document) throw new Error('Document not found')
 
@@ -61,6 +81,9 @@ export async function createDriverDocument(
   driverId: string,
   input: z.infer<typeof CreateDocumentSchema>
 ) {
+  const auth = await checkComplianceAuth('create')
+  if (!auth.success) throw new Error(auth.error)
+
   const validated = CreateDocumentSchema.parse(input)
 
   const daysToExpiry = calculateDaysToExpiry(validated.expiryDate)
@@ -89,6 +112,9 @@ export async function updateDocument(
   entityType: 'VEHICLE' | 'DRIVER',
   input: z.infer<typeof UpdateDocumentSchema>
 ) {
+  const auth = await checkComplianceAuth('update')
+  if (!auth.success) throw new Error(auth.error)
+
   const validated = UpdateDocumentSchema.parse(input)
 
   const data = { ...validated }
@@ -132,6 +158,9 @@ export async function renewDocument(
   entityType: 'VEHICLE' | 'DRIVER',
   newExpiryDate: Date
 ) {
+  const auth = await checkComplianceAuth('update')
+  if (!auth.success) throw new Error(auth.error)
+
   const today = new Date()
 
   const daysToExpiry = calculateDaysToExpiry(newExpiryDate)
@@ -183,6 +212,9 @@ export async function listVehicleDocuments(filters: {
   page?: number
   limit?: number
 }) {
+  const auth = await checkComplianceAuth('read')
+  if (!auth.success) throw new Error(auth.error)
+
   const { vehicleId, documentType, alertStatus, page = 1, limit = 20 } = filters
 
   const where: any = {}
@@ -214,6 +246,9 @@ export async function listVehicleDocuments(filters: {
 }
 
 export async function deleteDriverDocument(id: string) {
+  const auth = await checkComplianceAuth('delete')
+  if (!auth.success) throw new Error(auth.error)
+
   const document = await prisma.driverDocument.findUnique({ where: { id } })
   if (!document) throw new Error('Document not found')
 
@@ -243,6 +278,9 @@ export async function listDriverDocuments(filters: {
   page?: number
   limit?: number
 }) {
+  const auth = await checkComplianceAuth('read')
+  if (!auth.success) throw new Error(auth.error)
+
   const { driverId, documentType, alertStatus, page = 1, limit = 20 } = filters
 
   const where: any = {}
@@ -274,6 +312,9 @@ export async function listDriverDocuments(filters: {
 }
 
 export async function getExpiryAlerts() {
+  const auth = await checkComplianceAuth('read')
+  if (!auth.success) throw new Error(auth.error)
+
   const vehicleDocuments = await prisma.vehicleDocument.findMany({
     where: {
       alertStatus: { in: ['RED', 'AMBER'] },
@@ -321,6 +362,9 @@ export async function getExpiryAlerts() {
 }
 
 export async function recalculateAlerts() {
+  const auth = await checkComplianceAuth('update')
+  if (!auth.success) throw new Error(auth.error)
+
   const vehicleDocuments = await prisma.vehicleDocument.findMany()
   const driverDocuments = await prisma.driverDocument.findMany()
 

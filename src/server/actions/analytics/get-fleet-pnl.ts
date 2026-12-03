@@ -1,5 +1,7 @@
 'use server'
 
+import { getServerSession } from 'next-auth'
+import { authOptions } from '@/server/auth/options'
 import prisma from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import {
@@ -8,8 +10,21 @@ import {
   calculateRPK,
 } from '@/server/utils/calculations'
 import { formatCurrency, formatNumber } from '@/server/utils/formatters'
+import { requirePermission } from '@/lib/permissions'
+
+async function checkAnalyticsAuth() {
+  const session = await getServerSession(authOptions)
+  if (!session) {
+    throw new Error('Authentication required')
+  }
+  if (!requirePermission(session.user.permissions || [], 'analytics', 'read', session.user.role)) {
+    throw new Error('Insufficient permissions to view analytics')
+  }
+}
 
 export async function getFleetPnL(startDate: Date, endDate: Date) {
+  await checkAnalyticsAuth()
+
   const vehicles = await prisma.vehicle.findMany({
     where: { status: 'ACTIVE' },
   })
@@ -129,6 +144,8 @@ export async function getFleetPnL(startDate: Date, endDate: Date) {
 }
 
 export async function getVehiclePnL(vehicleId: string, startDate: Date, endDate: Date) {
+  await checkAnalyticsAuth()
+
   const vehicle = await prisma.vehicle.findUnique({
     where: { id: vehicleId },
   })
@@ -211,6 +228,8 @@ export async function getVehiclePnL(vehicleId: string, startDate: Date, endDate:
 }
 
 export async function getKPIs() {
+  await checkAnalyticsAuth()
+
   const [vehicleCount, activeVehicleCount, activeDriverCount, trips] = await Promise.all([
     prisma.vehicle.count(),
     prisma.vehicle.count({ where: { status: 'ACTIVE' } }),
@@ -259,6 +278,8 @@ export async function getKPIs() {
 }
 
 export async function getRevenueByPeriod(startDate: Date, endDate: Date) {
+  await checkAnalyticsAuth()
+
   const trips = await prisma.trip.findMany({
     where: {
       status: 'COMPLETED',

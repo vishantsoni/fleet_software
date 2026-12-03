@@ -1,9 +1,21 @@
 'use server'
 
+import { getServerSession } from 'next-auth'
+import { authOptions } from '@/server/auth/options'
 import prisma from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
+import { requirePermission } from '@/lib/permissions'
 
 export async function deleteTrip(id: string) {
+  const session = await getServerSession(authOptions)
+  if (!session) {
+    return { success: false, error: 'Authentication required' }
+  }
+  
+  if (!requirePermission(session.user.permissions || [], 'trips', 'delete', session.user.role)) {
+    return { success: false, error: 'Insufficient permissions to delete trips' }
+  }
+
   try {
     const trip = await prisma.trip.findUnique({
       where: { id },

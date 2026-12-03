@@ -19,6 +19,7 @@ export interface Trip {
   status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'
   narration?: string | null
   notes?: string | null
+  assignedBy?: string | null
   createdById?: string | null
   createdAt: Date
   updatedAt: Date
@@ -50,6 +51,7 @@ export interface CreateTripInput {
   freightAmount?: number
   revenue?: number
   narration?: string | null
+  assignedBy?: string | null
   // Package fields
   rentalDays?: number
   includedKm?: number

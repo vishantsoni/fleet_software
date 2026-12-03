@@ -29,7 +29,11 @@ export async function POST(request: NextRequest) {
       }
       case 'kpis':
       default: {
-        const result = await getKPIs({ workshopId })
+        const result = await getKPIs({
+          workshopId,
+          startDate: startDate ? new Date(startDate) : undefined,
+          endDate: endDate ? new Date(endDate) : undefined,
+        })
         return NextResponse.json(result)
       }
     }

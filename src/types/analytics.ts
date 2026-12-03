@@ -24,6 +24,16 @@ export interface FleetPnL extends PnLData {
   vehicles: PnLData[]
 }
 
+export interface CostBreakdown {
+  fuel: number
+  maintenance: number
+  tyres: number
+  expenses: number
+  batteries: number
+  driverSalary: number
+  staffSalary: number
+}
+
 export interface KPIs {
   totalRevenue: number
   totalCost: number
@@ -34,6 +44,9 @@ export interface KPIs {
   vehicleCount: number
   activeVehicleCount: number
   activeDriverCount: number
+  driverSalaryCost: number
+  staffSalaryCost: number
+  breakdown: CostBreakdown
 }
 
 export interface RevenueByPeriod {
