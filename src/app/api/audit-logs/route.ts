@@ -15,6 +15,7 @@ export async function GET(request: NextRequest) {
     const entityType = searchParams.get('entityType') || ''
     const entityId = searchParams.get('entityId') || ''
     const userId = searchParams.get('userId') || ''
+    const userEmail = searchParams.get('userEmail') || ''
     const action = searchParams.get('action') || ''
     const startDate = searchParams.get('startDate')
     const endDate = searchParams.get('endDate')
@@ -24,6 +25,13 @@ export async function GET(request: NextRequest) {
     if (entityType) where.entityType = entityType
     if (entityId) where.entityId = entityId
     if (userId) where.userId = userId
+    if (userEmail) {
+      where.user = {
+        is: {
+          email: { contains: userEmail, mode: 'insensitive' },
+        },
+      }
+    }
     if (action) where.action = action
     if (startDate || endDate) {
       where.createdAt = {}

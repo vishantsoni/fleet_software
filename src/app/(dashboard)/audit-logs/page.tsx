@@ -12,6 +12,7 @@ interface AuditLogsPageProps {
     entityType?: string
     entityId?: string
     userId?: string
+    userEmail?: string
     action?: string
     startDate?: string
     endDate?: string
@@ -32,6 +33,13 @@ export default async function AuditLogsPage({ searchParams }: AuditLogsPageProps
   if (params.entityType) where.entityType = params.entityType
   if (params.entityId) where.entityId = params.entityId
   if (params.userId) where.userId = params.userId
+  if (params.userEmail) {
+    where.user = {
+      is: {
+        email: { contains: params.userEmail, mode: 'insensitive' },
+      },
+    }
+  }
   if (params.action === 'CREATE' || params.action === 'UPDATE' || params.action === 'DELETE') {
     where.action = params.action
   }

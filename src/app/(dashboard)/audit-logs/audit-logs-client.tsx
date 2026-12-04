@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { format, formatDistanceToNow } from 'date-fns'
 import { Search, Filter, ChevronDown, ChevronUp, Download, RefreshCw, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -78,6 +78,10 @@ export function AuditLogsClient({ initialData, initialParams }: AuditLogsClientP
     limit: number
   }>({ logs: [], total: 0, page: 1, limit: 50 })
   const [params, setParams] = useState(initialParams)
+  const [userEmailInput, setUserEmailInput] = useState(initialParams.userEmail || '')
+  const paramsRef = useRef(params)
+  const emailSearchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
+  paramsRef.current = params
   const [loading, setLoading] = useState(false)
   const [showFilters, setShowFilters] = useState(false)
   const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null)
@@ -93,6 +97,10 @@ export function AuditLogsClient({ initialData, initialParams }: AuditLogsClientP
       })
     }
   }, [initialData])
+
+  useEffect(() => () => {
+    if (emailSearchTimeout.current) clearTimeout(emailSearchTimeout.current)
+  }, [])
 
   const fetchLogs = async (newParams: typeof params) => {
     setLoading(true)
@@ -199,11 +207,19 @@ export function AuditLogsClient({ initialData, initialParams }: AuditLogsClientP
             </Select>
           </div>
           <div className="min-w-[180px]">
-            <label className="text-sm font-medium mb-1 block">User</label>
+            <label className="text-sm font-medium mb-1 block">Staff email</label>
             <Input
-              placeholder="User ID"
-              value={params.userId || ''}
-              onChange={(e) => handleFilterChange('userId', e.target.value)}
+              type="email"
+              placeholder="Enter staff email"
+              value={userEmailInput}
+              onChange={(e) => {
+                const value = e.target.value
+                setUserEmailInput(value)
+                if (emailSearchTimeout.current) clearTimeout(emailSearchTimeout.current)
+                emailSearchTimeout.current = setTimeout(() => {
+                  fetchLogs({ ...paramsRef.current, userEmail: value.trim() || undefined })
+                }, 400)
+              }}
             />
           </div>
           <div className="min-w-[180px]">
@@ -224,7 +240,16 @@ export function AuditLogsClient({ initialData, initialParams }: AuditLogsClientP
               className="w-full"
             />
           </div>
-          <Button variant="outline" onClick={() => fetchLogs({})}>Clear Filters</Button>
+          <Button
+            variant="outline"
+            onClick={() => {
+              if (emailSearchTimeout.current) clearTimeout(emailSearchTimeout.current)
+              setUserEmailInput('')
+              fetchLogs({})
+            }}
+          >
+            Clear Filters
+          </Button>
         </div>
       </div>
 
