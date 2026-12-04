@@ -111,6 +111,14 @@ export async function deleteBankAccountAction(id: string) {
 export async function listExpensesAction() {
   const auth = await checkExpenseAuth('read')
   if (!auth.success) throw new Error(auth.error)
+  const session = auth.session
+  if (!session) throw new Error('Authentication required')
+  const canReadBankAccounts = requirePermission(
+    session.user.permissions || [],
+    'bank_accounts',
+    'read',
+    session.user.role
+  )
 
   const expenses = await prisma.expense.findMany({
     orderBy: [{ expenseDate: 'desc' }, { createdAt: 'desc' }],
@@ -118,12 +126,15 @@ export async function listExpensesAction() {
     include: {
       vehicle: { select: { vehicleNo: true } },
       driver: { select: { fullName: true } },
-      bankAccount: { select: { bankName: true, accountNumber: true } },
+      ...(canReadBankAccounts
+        ? { bankAccount: { select: { bankName: true, accountNumber: true } } }
+        : {}),
     },
   })
 
   return expenses.map((expense) => ({
     ...expense,
+    bankAccount: canReadBankAccounts && 'bankAccount' in expense ? expense.bankAccount : null,
     amount: Number(expense.amount),
     cngRate: expense.cngRate === null ? null : Number(expense.cngRate),
     quantityKg: expense.quantityKg === null ? null : Number(expense.quantityKg),

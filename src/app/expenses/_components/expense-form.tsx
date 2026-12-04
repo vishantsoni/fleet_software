@@ -18,11 +18,12 @@ export interface ExpenseOption {
 
 interface ExpenseFormProps {
   bankAccounts: { id: string; bankName: string; accountNumber: string }[]
+  canReadBankAccounts: boolean
   vehicles: ExpenseOption[]
   drivers: ExpenseOption[]
 }
 
-export function ExpenseForm({ bankAccounts, vehicles, drivers }: ExpenseFormProps) {
+export function ExpenseForm({ bankAccounts, canReadBankAccounts, vehicles, drivers }: ExpenseFormProps) {
   const router = useRouter()
   const { toast } = useToast()
   const [saving, setSaving] = useState(false)
@@ -125,18 +126,20 @@ export function ExpenseForm({ bankAccounts, vehicles, drivers }: ExpenseFormProp
           <Label htmlFor="amount">Amount (INR)</Label>
           <Input id="amount" name="amount" type="number" min="0.01" step="0.01" required />
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="bankAccountId">Paid from bank account</Label>
-          <Select value={bankAccountId} onValueChange={setBankAccountId}>
-            <SelectTrigger id="bankAccountId"><SelectValue placeholder="Select account" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">Not selected</SelectItem>
-              {bankAccounts.map((account) => (
-                <SelectItem key={account.id} value={account.id}>{account.bankName} - {account.accountNumber}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        {canReadBankAccounts && (
+          <div className="space-y-2">
+            <Label htmlFor="bankAccountId">Paid from bank account</Label>
+            <Select value={bankAccountId} onValueChange={setBankAccountId}>
+              <SelectTrigger id="bankAccountId"><SelectValue placeholder="Select account" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Not selected</SelectItem>
+                {bankAccounts.map((account) => (
+                  <SelectItem key={account.id} value={account.id}>{account.bankName} - {account.accountNumber}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
         <div className="space-y-2">
           <Label htmlFor="paidBy">Paid by</Label>
           <Input id="paidBy" name="paidBy" maxLength={100} placeholder="e.g. ACCOUNT, Gogi Bhai" />

@@ -1,8 +1,12 @@
 import { Suspense } from 'react'
+import { getServerSession } from 'next-auth'
 import { notFound } from 'next/navigation'
+import { NoPermissionScreen } from '@/components/no-permission-screen'
 import { getExpenseAction, listBankAccountsAction } from '@/server/actions/finance'
+import { authOptions } from '@/server/auth/options'
 import { listVehiclesAction } from '@/server/actions/vehicles'
 import { listDriversAction } from '@/server/actions/drivers'
+import { requirePermission } from '@/lib/permissions'
 import { ExpenseEditForm } from '../../_components/expense-edit-form'
 import type { ExpenseOption } from '../../_components/expense-form'
 
@@ -11,9 +15,26 @@ interface EditExpensePageProps {
 }
 
 async function EditExpenseContent({ id }: { id: string }) {
+  const session = await getServerSession(authOptions)
+  const canReadExpenses = !!session && requirePermission(
+    session.user.permissions || [],
+    'expenses',
+    'read',
+    session.user.role
+  )
+  if (!canReadExpenses) {
+    return <NoPermissionScreen module="Expenses" />
+  }
+
+  const canReadBankAccounts = !!session && requirePermission(
+    session.user.permissions || [],
+    'bank_accounts',
+    'read',
+    session.user.role
+  )
   const [expenseResult, bankAccounts, vehiclesResult, driversResult] = await Promise.all([
     getExpenseAction(id),
-    listBankAccountsAction(),
+    canReadBankAccounts ? listBankAccountsAction() : Promise.resolve([]),
     listVehiclesAction(1, 1000, undefined, undefined, 'ACTIVE'),
     listDriversAction(1, 1000, undefined, 'ACTIVE'),
   ])
@@ -40,6 +61,7 @@ async function EditExpenseContent({ id }: { id: string }) {
         <ExpenseEditForm
           expense={expenseResult.data}
           bankAccounts={bankAccounts}
+          canReadBankAccounts={canReadBankAccounts}
           vehicles={vehicles}
           drivers={drivers}
         />

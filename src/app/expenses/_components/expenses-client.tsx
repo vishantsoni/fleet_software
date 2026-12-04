@@ -7,8 +7,9 @@ import { Landmark } from 'lucide-react'
 import { ExpenseForm, type ExpenseOption } from './expense-form'
 import { ExpenseTable } from './expense-table'
 
-export function ExpensesClient({ bankAccounts, vehicles, drivers, expenses }: {
+export function ExpensesClient({ bankAccounts, canReadBankAccounts, vehicles, drivers, expenses }: {
   bankAccounts: any
+  canReadBankAccounts: boolean
   vehicles: ExpenseOption[]
   drivers: ExpenseOption[]
   expenses: any
@@ -23,11 +24,20 @@ export function ExpensesClient({ bankAccounts, vehicles, drivers, expenses }: {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="default" onClick={() => setShowForm((s) => !s)}>Add Expense</Button>
-          <Button asChild variant="outline"><Link href="/bank-accounts"><Landmark className="mr-2 h-4 w-4" />Manage bank accounts</Link></Button>
+          {canReadBankAccounts && (
+            <Button asChild variant="outline"><Link href="/bank-accounts"><Landmark className="mr-2 h-4 w-4" />Manage bank accounts</Link></Button>
+          )}
           <Button asChild variant="outline"><a href="/api/exports/expenses">Export Excel</a></Button>
         </div>
       </div>
-      {showForm && <ExpenseForm bankAccounts={bankAccounts} vehicles={vehicles} drivers={drivers} />}
+      {showForm && (
+        <ExpenseForm
+          bankAccounts={bankAccounts}
+          canReadBankAccounts={canReadBankAccounts}
+          vehicles={vehicles}
+          drivers={drivers}
+        />
+      )}
       <ExpenseTable expenses={expenses} />
     </>
   )
