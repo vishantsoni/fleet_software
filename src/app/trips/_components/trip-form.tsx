@@ -24,8 +24,7 @@ import {
 } from '@/components/ui/dialog'
 import { DatePicker } from '@/components/ui/date-picker'
 import { DateTimePicker } from '@/components/ui/date-time-picker'
-import { createTrip, updateTrip, updateTripStatus } from '@/server/actions/trips'
-import { listVehiclesAction } from '@/server/actions/vehicles'
+import { createTrip, listTripVehiclesAction, updateTrip } from '@/server/actions/trips'
 import { listDriversAction } from '@/server/actions/drivers'
 import { listBankAccountsAction } from '@/server/actions/finance'
 
@@ -41,6 +40,7 @@ export function TripForm({ trip, onClose, onSuccess }: TripFormProps) {
   const [vehicles, setVehicles] = useState<{ id: string; vehicleNo: string; makeModel: string; status: string }[]>([])
   const [drivers, setDrivers] = useState<{ id: string; fullName: string; licenseNumber: string; status: string }[]>([])
   const [bankAccounts, setBankAccounts] = useState<{ id: string; bankName: string; accountNumber: string; isActive: boolean }[]>([])
+  const [canReadBankAccounts, setCanReadBankAccounts] = useState(false)
   const [tripDate, setTripDate] = useState<string>(
     trip?.tripDate
       ? new Date(trip.tripDate).toISOString().split('T')[0]
@@ -153,24 +153,20 @@ export function TripForm({ trip, onClose, onSuccess }: TripFormProps) {
     const fetchOptions = async () => {
       try {
         const [vehiclesRes, driversRes, bankAccountsRes] = await Promise.all([
-          listVehiclesAction(1, 100, undefined, undefined, 'ACTIVE'),
+          listTripVehiclesAction(),
           listDriversAction(1, 100, undefined, 'ACTIVE'),
-          listBankAccountsAction(true),
+          listBankAccountsAction(true)
+            .then((accounts) => ({ accounts, error: null }))
+            .catch((error: unknown) => ({ accounts: [], error })),
         ])
-        const accountOptions = bankAccountsRes.filter((account) => account.isActive)
-        if (trip?.bankAccount && !accountOptions.some((account) => account.id === trip.bankAccountId)) {
-          accountOptions.push({ ...trip.bankAccount, isActive: false })
-        }
-        setBankAccounts(accountOptions)
-        if (vehiclesRes.success) {
-          const vehicleOptions = 'vehicles' in vehiclesRes
-            ? vehiclesRes.vehicles.map(({ id, vehicleNo, makeModel, status }) => ({
-                id,
-                vehicleNo,
-                makeModel,
-                status,
-              }))
-            : []
+
+        if (vehiclesRes.success && Array.isArray(vehiclesRes.vehicles)) {
+          const vehicleOptions = vehiclesRes.vehicles.map(({ id, vehicleNo, makeModel, status }) => ({
+            id,
+            vehicleNo,
+            makeModel,
+            status,
+          }))
           if (
             trip?.vehicle &&
             !vehicleOptions.some((vehicle) => vehicle.id === trip.vehicleId)
@@ -183,12 +179,29 @@ export function TripForm({ trip, onClose, onSuccess }: TripFormProps) {
             })
           }
           setVehicles(vehicleOptions)
+        } else {
+          setError(vehiclesRes.error || 'Could not load vehicle options')
         }
+
         if (driversRes.success) {
           setDrivers((driversRes as any).drivers || (driversRes as any).data?.drivers || [])
+        } else {
+          setError(driversRes.error || 'Could not load driver options')
+        }
+
+        if (bankAccountsRes.error) {
+          console.error('Could not load trip bank account options', bankAccountsRes.error)
+          setCanReadBankAccounts(false)
+        } else {
+          const accountOptions = bankAccountsRes.accounts.filter((account) => account.isActive)
+          if (trip?.bankAccount && !accountOptions.some((account) => account.id === trip.bankAccountId)) {
+            accountOptions.push({ ...trip.bankAccount, isActive: false })
+          }
+          setBankAccounts(accountOptions)
+          setCanReadBankAccounts(true)
         }
       } catch (err) {
-        console.error('Failed to fetch options:', err)
+        console.error('Failed to fetch trip form options:', err)
       }
     }
     fetchOptions()
@@ -297,26 +310,28 @@ export function TripForm({ trip, onClose, onSuccess }: TripFormProps) {
           )}
         </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="bankAccountId">Payment received in</Label>
-          <Select
-            value={watch('bankAccountId') || 'none'}
-            onValueChange={(value) => setValue('bankAccountId', value === 'none' ? null : value, { shouldValidate: true })}
-            disabled={loading}
-          >
-            <SelectTrigger id="bankAccountId">
-              <SelectValue placeholder="Select bank account" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">Not selected</SelectItem>
-              {bankAccounts.map((account) => (
-                <SelectItem key={account.id} value={account.id}>
-                  {account.bankName} - {account.accountNumber}{account.isActive ? '' : ' (Inactive)'}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        {canReadBankAccounts && (
+          <div className="space-y-2">
+            <Label htmlFor="bankAccountId">Payment received in</Label>
+            <Select
+              value={watch('bankAccountId') || 'none'}
+              onValueChange={(value) => setValue('bankAccountId', value === 'none' ? null : value, { shouldValidate: true })}
+              disabled={loading}
+            >
+              <SelectTrigger id="bankAccountId">
+                <SelectValue placeholder="Select bank account" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Not selected</SelectItem>
+                {bankAccounts.map((account) => (
+                  <SelectItem key={account.id} value={account.id}>
+                    {account.bankName} - {account.accountNumber}{account.isActive ? '' : ' (Inactive)'}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
 
         <div className="space-y-2">
           <Label htmlFor="commissionDeduct">Commission deduct (INR)</Label>

@@ -12,7 +12,8 @@ interface DriversPageProps {
 
 async function DriversList({ searchParams }: DriversPageProps) {
   const params = await searchParams
-  const page = params.page ? parseInt(params.page) : 1
+  const requestedPage = Number(params.page)
+  const page = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1
   const search = params.search || ''
   const status = params.status || ''
 
@@ -22,7 +23,19 @@ async function DriversList({ searchParams }: DriversPageProps) {
     return <div className="text-red-600">{result.success ? '' : result.error}</div>
   }
 
-  return <DriverTable data={result.drivers} />
+  const totalPages = Math.ceil(result.total / 10)
+  const currentPage = totalPages === 0 ? 1 : Math.min(page, totalPages)
+  let drivers = result.drivers
+
+  if (currentPage !== page && totalPages > 0) {
+    const pageResult = await listDriversAction(currentPage, 10, search, status)
+    if (!pageResult.success || !('drivers' in pageResult)) {
+      return <div className="text-red-600">{pageResult.success ? '' : pageResult.error}</div>
+    }
+    drivers = pageResult.drivers
+  }
+
+  return <DriverTable data={drivers} page={currentPage} total={result.total} />
 }
 
 export default async function DriversPage({ searchParams }: DriversPageProps) {

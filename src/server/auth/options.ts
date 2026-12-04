@@ -54,7 +54,26 @@ export const authOptions: NextAuthOptions = {
         token.role = user.role
         token.id = user.id
         token.permissions = user.permissions
+        return token
       }
+
+      const currentUser = await prisma.user.findUnique({
+        where: { id: token.id },
+        include: { assignedRole: true },
+      })
+
+      if (!currentUser || !currentUser.isActive) {
+        token.permissions = []
+        return token
+      }
+
+      token.role = currentUser.role
+      token.permissions = currentUser.role === 'ADMIN'
+        ? ['*']
+        : Array.isArray(currentUser.assignedRole?.permissions)
+          ? (currentUser.assignedRole.permissions as string[])
+          : []
+
       return token
     },
     async session({ session, token }) {

@@ -23,6 +23,47 @@ function calculatePackageRevenue(input: z.infer<typeof CreateTripSchema>) {
   return baseAmount + extraAmount
 }
 
+export async function listTripVehiclesAction() {
+  const session = await getServerSession(authOptions)
+  if (!session) {
+    return { success: false, error: 'Authentication required' }
+  }
+
+  const canCreateTrips = requirePermission(
+    session.user.permissions || [],
+    'trips',
+    'create',
+    session.user.role
+  )
+  const canUpdateTrips = requirePermission(
+    session.user.permissions || [],
+    'trips',
+    'update',
+    session.user.role
+  )
+  if (!canCreateTrips && !canUpdateTrips) {
+    return { success: false, error: 'Insufficient permissions to create or update trips' }
+  }
+
+  try {
+    const vehicles = await prisma.vehicle.findMany({
+      where: { status: 'ACTIVE' },
+      select: {
+        id: true,
+        vehicleNo: true,
+        makeModel: true,
+        status: true,
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    })
+    return { success: true, vehicles }
+  } catch (error) {
+    console.error('Failed to load trip vehicle options', error)
+    return { success: false, error: 'Could not load vehicle options' }
+  }
+}
+
 async function checkAuth(action: 'read' | 'create' | 'update' | 'delete') {
   const session = await getServerSession(authOptions)
   if (!session) {

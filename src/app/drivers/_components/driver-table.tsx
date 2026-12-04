@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { setDriverStatusAction } from '@/server/actions/drivers'
 import { Button } from '@/components/ui/button'
 import {
@@ -17,12 +17,11 @@ import {
   ColumnDef,
   flexRender,
   getCoreRowModel,
-  getPaginationRowModel,
   useReactTable,
   getSortedRowModel,
   SortingState,
 } from '@tanstack/react-table'
-import { ArrowUpDown, Pencil, FileText, Banknote, Power } from 'lucide-react'
+import { ArrowUpDown, Banknote, ChevronLeft, ChevronRight, FileText, Pencil, Power } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { formatCurrency } from '@/server/utils/formatters'
 import { useToast } from '@/components/ui/toast'
@@ -41,13 +40,29 @@ type Driver = {
 
 interface DriverTableProps {
   data: Driver[]
+  page: number
+  total: number
 }
 
-export function DriverTable({ data }: DriverTableProps) {
+export function DriverTable({ data, page, total }: DriverTableProps) {
   const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
   const { toast } = useToast()
   const [sorting, setSorting] = useState<SortingState>([])
   const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null)
+  const totalPages = Math.max(1, Math.ceil(total / 10))
+
+  const goToPage = (nextPage: number) => {
+    const params = new URLSearchParams(searchParams.toString())
+    if (nextPage === 1) {
+      params.delete('page')
+    } else {
+      params.set('page', String(nextPage))
+    }
+    const query = params.toString()
+    router.push(query ? `${pathname}?${query}` : pathname)
+  }
 
   const toggleDriverStatus = async (driver: Driver) => {
     const nextStatus = driver.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'
@@ -210,11 +225,9 @@ export function DriverTable({ data }: DriverTableProps) {
     data,
     columns,
     getCoreRowModel: getCoreRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
     getSortedRowModel: getSortedRowModel(),
     onSortingChange: setSorting,
     state: { sorting },
-    initialState: { pagination: { pageSize: 10 } },
   })
 
   return (
@@ -346,23 +359,33 @@ export function DriverTable({ data }: DriverTableProps) {
         )}
       </div>
 
-      <div className="flex items-center justify-end space-x-2">
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-muted-foreground">
+          {total === 0 ? 'No drivers' : `Showing ${(page - 1) * 10 + 1}-${Math.min(page * 10, total)} of ${total} drivers`}
+        </p>
+        <div className="flex items-center gap-2">
         <Button
           variant="outline"
           size="sm"
-          onClick={() => table.previousPage()}
-          disabled={!table.getCanPreviousPage()}
+          onClick={() => goToPage(page - 1)}
+          disabled={page <= 1}
         >
+          <ChevronLeft className="mr-1 h-4 w-4" />
           Previous
         </Button>
+        <span className="text-sm text-muted-foreground">
+          Page {page} of {totalPages}
+        </span>
         <Button
           variant="outline"
           size="sm"
-          onClick={() => table.nextPage()}
-          disabled={!table.getCanNextPage()}
+          onClick={() => goToPage(page + 1)}
+          disabled={page >= totalPages}
         >
           Next
+          <ChevronRight className="ml-1 h-4 w-4" />
         </Button>
+        </div>
       </div>
     </div>
   )
