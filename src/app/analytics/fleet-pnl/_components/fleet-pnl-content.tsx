@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { DatePicker } from '@/components/ui/date-picker'
 import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 
@@ -62,18 +63,16 @@ export function FleetPnLContent({ data }: FleetPnLContentProps) {
           </Button>
         </Link>
         <div className="flex items-center gap-4">
-          <input
-            type="date"
+          <DatePicker
             value={period.start}
-            onChange={(e) => setPeriod({ ...period, start: e.target.value })}
-            className="flex h-10 rounded-md border border-input bg-background px-3 py-2 text-sm"
+            onChange={(start) => setPeriod({ ...period, start })}
+            className="w-44"
           />
           <span className="text-muted-foreground">to</span>
-          <input
-            type="date"
+          <DatePicker
             value={period.end}
-            onChange={(e) => setPeriod({ ...period, end: e.target.value })}
-            className="flex h-10 rounded-md border border-input bg-background px-3 py-2 text-sm"
+            onChange={(end) => setPeriod({ ...period, end })}
+            className="w-44"
           />
           <Button onClick={handleCalculate} disabled={loading}>
             {loading ? 'Calculating...' : 'Calculate'}

@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { DatePicker } from '@/components/ui/date-picker'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/toast'
@@ -142,7 +143,13 @@ export function IssueForm({ open, onClose, onSuccess }: IssueFormProps) {
           </div>
           <div className="space-y-2">
             <Label htmlFor="movementDate">Date *</Label>
-            <Input id="movementDate" type="date" value={formData.movementDate} max={new Date().toISOString().slice(0, 10)} onChange={(e) => handleChange('movementDate', e.target.value)} disabled={loading} />
+            <DatePicker
+              id="movementDate"
+              value={formData.movementDate}
+              max={new Date().toISOString().slice(0, 10)}
+              onChange={(value) => handleChange('movementDate', value)}
+              disabled={loading}
+            />
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">

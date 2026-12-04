@@ -10,6 +10,51 @@ export const runtime = 'nodejs'
 type ExportValue = string | number | Date | null
 type ExportRow = Record<string, ExportValue>
 type ExportColumn = { header: string; key: string; width: number }
+type ExportDateRange = { filter?: Prisma.DateTimeFilter; error?: string }
+
+function parseExportDateRange(searchParams: URLSearchParams): ExportDateRange {
+  const startValue = searchParams.get('startDate') || searchParams.get('dateFrom')
+  const endValue = searchParams.get('endDate') || searchParams.get('dateTo')
+  const filter: Prisma.DateTimeFilter = {}
+
+  const parseDate = (value: string) => {
+    const isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value)
+    const parsed = new Date(isDateOnly ? `${value}T00:00:00.000Z` : value)
+    if (Number.isNaN(parsed.getTime())) return null
+    if (isDateOnly && parsed.toISOString().slice(0, 10) !== value) return null
+    return { date: parsed, isDateOnly }
+  }
+
+  const start = startValue ? parseDate(startValue) : null
+  if (startValue && !start) {
+    return { error: 'Invalid start date.' }
+  }
+  if (start) filter.gte = start.date
+
+  const end = endValue ? parseDate(endValue) : null
+  if (endValue && !end) {
+    return { error: 'Invalid end date.' }
+  }
+  if (end) {
+    let rangeEnd = end.date
+    if (end.isDateOnly) {
+      const endExclusive = new Date(end.date)
+      endExclusive.setUTCDate(endExclusive.getUTCDate() + 1)
+      filter.lt = endExclusive
+      rangeEnd = endExclusive
+    } else {
+      filter.lte = end.date
+    }
+
+    if (start && rangeEnd && (end.isDateOnly ? start.date >= rangeEnd : start.date > rangeEnd)) {
+      return { error: 'Start date must be on or before end date.' }
+    }
+  }
+
+  return {
+    filter: startValue || endValue ? filter : undefined,
+  }
+}
 
 async function createWorkbook(
   filename: string,
@@ -64,6 +109,11 @@ export async function GET(request: NextRequest, { params }: { params: { resource
 
   try {
     const searchParams = request.nextUrl.searchParams
+    const dateRange = parseExportDateRange(searchParams)
+    if (dateRange.error) {
+      return NextResponse.json({ error: dateRange.error }, { status: 400 })
+    }
+    const dateFilter = dateRange.filter
 
     if (params.resource === 'vehicles') {
       const search = searchParams.get('search')
@@ -79,6 +129,7 @@ export async function GET(request: NextRequest, { params }: { params: { resource
       }
       if (ownerType === 'OWNED' || ownerType === 'MARKET') where.ownerType = ownerType
       if (status) where.status = status
+      if (dateFilter) where.registrationDate = dateFilter
 
       const vehicles = await prisma.vehicle.findMany({
         where,
@@ -122,6 +173,7 @@ export async function GET(request: NextRequest, { params }: { params: { resource
         ]
       }
       if (status) where.status = status
+      if (dateFilter) where.createdAt = dateFilter
 
       const drivers = await prisma.driver.findMany({
         where,
@@ -145,31 +197,9 @@ export async function GET(request: NextRequest, { params }: { params: { resource
 
     if (params.resource === 'trips') {
       const where: Prisma.TripWhereInput = {}
-      const startDate = searchParams.get('startDate')
-      const endDate = searchParams.get('endDate')
       const tripType = searchParams.get('tripType')
 
-      if (startDate || endDate) {
-        const dateFilter: Prisma.DateTimeFilter = {}
-        if (startDate) {
-          const parsed = new Date(startDate)
-          if (Number.isNaN(parsed.getTime())) {
-            return NextResponse.json({ error: 'Invalid start date.' }, { status: 400 })
-          }
-          dateFilter.gte = parsed
-        }
-        if (endDate) {
-          const parsed = new Date(endDate)
-          if (Number.isNaN(parsed.getTime())) {
-            return NextResponse.json({ error: 'Invalid end date.' }, { status: 400 })
-          }
-          dateFilter.lte = parsed
-        }
-        if (startDate && endDate && dateFilter.gte! > dateFilter.lte!) {
-          return NextResponse.json({ error: 'Start date must be on or before end date.' }, { status: 400 })
-        }
-        where.tripDate = dateFilter
-      }
+      if (dateFilter) where.tripDate = dateFilter
 
       if (tripType === 'POINT_TO_POINT' || tripType === 'PACKAGE') {
         where.tripType = tripType
@@ -229,8 +259,12 @@ export async function GET(request: NextRequest, { params }: { params: { resource
       }))
     }
 
-if (params.resource === 'expenses') {
+    if (params.resource === 'expenses') {
+      const where: Prisma.ExpenseWhereInput = {}
+      if (dateFilter) where.expenseDate = dateFilter
+
       const expenses = await prisma.expense.findMany({
+        where,
         orderBy: { expenseDate: 'desc' },
         include: {
           vehicle: { select: { vehicleNo: true } },
@@ -268,8 +302,6 @@ if (params.resource === 'expenses') {
       const where: Prisma.FuelEntryWhereInput = {}
       const vehicleId = searchParams.get('vehicleId')
       const fuelType = searchParams.get('fuelType')
-      const dateFrom = searchParams.get('dateFrom')
-      const dateTo = searchParams.get('dateTo')
 
       if (vehicleId) where.vehicleId = vehicleId
       if (
@@ -280,28 +312,7 @@ if (params.resource === 'expenses') {
       ) {
         where.fuelType = fuelType
       }
-
-      if (dateFrom || dateTo) {
-        const dateFilter: Prisma.DateTimeFilter = {}
-        if (dateFrom) {
-          const parsed = new Date(dateFrom)
-          if (Number.isNaN(parsed.getTime())) {
-            return NextResponse.json({ error: 'Invalid start date.' }, { status: 400 })
-          }
-          dateFilter.gte = parsed
-        }
-        if (dateTo) {
-          const parsed = new Date(dateTo)
-          if (Number.isNaN(parsed.getTime())) {
-            return NextResponse.json({ error: 'Invalid end date.' }, { status: 400 })
-          }
-          dateFilter.lte = parsed
-        }
-        if (dateFrom && dateTo && dateFilter.gte! > dateFilter.lte!) {
-          return NextResponse.json({ error: 'Start date must be on or before end date.' }, { status: 400 })
-        }
-        where.entryDate = dateFilter
-      }
+      if (dateFilter) where.entryDate = dateFilter
 
       const entries = await prisma.fuelEntry.findMany({
         where,
@@ -348,35 +359,12 @@ if (params.resource === 'expenses') {
       const where: Prisma.MaintenanceJobWhereInput = {}
       const vehicleId = searchParams.get('vehicleId')
       const jobType = searchParams.get('jobType')
-      const dateFrom = searchParams.get('dateFrom')
-      const dateTo = searchParams.get('dateTo')
 
       if (vehicleId) where.vehicleId = vehicleId
       if (jobType === 'PREVENTATIVE' || jobType === 'BREAKDOWN') {
         where.jobType = jobType
       }
-
-      if (dateFrom || dateTo) {
-        const dateFilter: Prisma.DateTimeFilter = {}
-        if (dateFrom) {
-          const parsed = new Date(dateFrom)
-          if (Number.isNaN(parsed.getTime())) {
-            return NextResponse.json({ error: 'Invalid start date.' }, { status: 400 })
-          }
-          dateFilter.gte = parsed
-        }
-        if (dateTo) {
-          const parsed = new Date(dateTo)
-          if (Number.isNaN(parsed.getTime())) {
-            return NextResponse.json({ error: 'Invalid end date.' }, { status: 400 })
-          }
-          dateFilter.lte = parsed
-        }
-        if (dateFrom && dateTo && dateFilter.gte! > dateFilter.lte!) {
-          return NextResponse.json({ error: 'Start date must be on or before end date.' }, { status: 400 })
-        }
-        where.jobDate = dateFilter
-      }
+      if (dateFilter) where.jobDate = dateFilter
 
       const jobs = await prisma.maintenanceJob.findMany({
         where,
@@ -419,6 +407,7 @@ if (params.resource === 'expenses') {
 
       if (vehicleId) where.vehicleId = vehicleId
       if (status) where.status = status
+      if (dateFilter) where.purchaseDate = dateFilter
 
       const tyres = await prisma.tyre.findMany({
         where,
@@ -459,6 +448,54 @@ if (params.resource === 'expenses') {
         removalOdometer: tyre.removalOdometer ?? '',
         costPerKm: tyre.costPerKm === null ? '' : Number(tyre.costPerKm),
         status: tyre.status,
+      })))
+    }
+
+    if (params.resource === 'batteries') {
+      const where: Prisma.BatteryWhereInput = {}
+      if (dateFilter) where.purchaseDate = dateFilter
+
+      const batteries = await prisma.battery.findMany({
+        where,
+        orderBy: { purchaseDate: 'desc' },
+        include: {
+          vehicle: { select: { vehicleNo: true, makeModel: true } },
+          driver: { select: { fullName: true } },
+        },
+      })
+
+      return createWorkbook('batteries.xlsx', 'Batteries', [
+        { header: 'Purchase Date', key: 'purchaseDate', width: 18 },
+        { header: 'Vehicle No', key: 'vehicleNo', width: 18 },
+        { header: 'Vehicle Model', key: 'vehicleModel', width: 24 },
+        { header: 'Driver', key: 'driver', width: 24 },
+        { header: 'Brand', key: 'brand', width: 18 },
+        { header: 'Vendor', key: 'vendorName', width: 24 },
+        { header: 'Battery Type', key: 'batteryType', width: 18 },
+        { header: 'Model', key: 'model', width: 18 },
+        { header: 'Serial Number', key: 'serialNumber', width: 22 },
+        { header: 'Purchase Cost', key: 'purchaseCost', width: 16 },
+        { header: 'Warranty (Months)', key: 'warrantyMonths', width: 20 },
+        { header: 'Warranty Expiry', key: 'warrantyExpiry', width: 18 },
+        { header: 'Fitted KM', key: 'fittedOdometer', width: 14 },
+        { header: 'Removal KM', key: 'removalOdometer', width: 14 },
+        { header: 'Status', key: 'status', width: 14 },
+      ], batteries.map((battery) => ({
+        purchaseDate: battery.purchaseDate,
+        vehicleNo: battery.vehicle.vehicleNo,
+        vehicleModel: battery.vehicle.makeModel,
+        driver: battery.driver?.fullName ?? '',
+        brand: battery.brand,
+        vendorName: battery.vendorName ?? '',
+        batteryType: battery.batteryType ?? '',
+        model: battery.model ?? '',
+        serialNumber: battery.serialNumber ?? '',
+        purchaseCost: Number(battery.purchaseCost),
+        warrantyMonths: battery.warrantyMonths,
+        warrantyExpiry: battery.warrantyExpiry,
+        fittedOdometer: battery.fittedOdometer,
+        removalOdometer: battery.removalOdometer ?? '',
+        status: battery.status,
       })))
     }
 

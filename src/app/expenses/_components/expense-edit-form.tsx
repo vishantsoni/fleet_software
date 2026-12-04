@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { DatePicker } from '@/components/ui/date-picker'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { SearchableSelect } from '@/components/ui/searchable-select'
 import { useToast } from '@/components/ui/toast'
@@ -95,7 +96,12 @@ export function ExpenseEditForm({ expense, bankAccounts, vehicles, drivers }: Ex
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="space-y-2">
           <Label htmlFor="expenseDate">Date</Label>
-          <Input id="expenseDate" type="date" value={expenseDate} onChange={(event) => setExpenseDate(event.target.value)} required />
+          <DatePicker
+            id="expenseDate"
+            value={expenseDate}
+            onChange={setExpenseDate}
+            required
+          />
         </div>
         <div className="space-y-2">
           <Label htmlFor="vehicleId">Vehicle</Label>

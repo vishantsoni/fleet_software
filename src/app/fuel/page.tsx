@@ -5,8 +5,9 @@ import { FuelTable } from './_components/fuel-table'
 import { Button } from '@/components/ui/button'
 import { ExportExcelButton } from '@/components/export-excel-button'
 import { VehicleFilterSelect } from '@/components/vehicle-filter-select'
+import { DatePicker } from '@/components/ui/date-picker'
 import Link from 'next/link'
-import { Search, Filter, Calendar, ChevronDown } from 'lucide-react'
+import { Search, Filter, ChevronDown } from 'lucide-react'
 
 interface FuelPageProps {
   searchParams: Promise<{
@@ -110,27 +111,18 @@ export default async function FuelPage({ searchParams }: FuelPageProps) {
           <option value="ELECTRIC">Electric</option>
         </select>
 
-        <div className="relative">
-          <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <input
-            type="date"
-            name="dateFrom"
-            value={dateFrom}
-            className="h-10 rounded-md border border-input bg-background pl-10 pr-3 py-2 text-sm"
-            placeholder="From"
-          />
-        </div>
-
-        <div className="relative">
-          <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <input
-            type="date"
-            name="dateTo"
-            value={dateTo}
-            className="h-10 rounded-md border border-input bg-background pl-10 pr-3 py-2 text-sm"
-            placeholder="To"
-          />
-        </div>
+        <DatePicker
+          name="dateFrom"
+          value={dateFrom}
+          placeholder="From"
+          className="w-40"
+        />
+        <DatePicker
+          name="dateTo"
+          value={dateTo}
+          placeholder="To"
+          className="w-40"
+        />
 
         <button type="submit" className="hidden" />
       </form>

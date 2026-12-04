@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { CreateTripSchema } from '@/server/utils/validators'
@@ -23,6 +23,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { DatePicker } from '@/components/ui/date-picker'
+import { DateTimePicker } from '@/components/ui/date-time-picker'
 import { createTrip, updateTrip, updateTripStatus } from '@/server/actions/trips'
 import { listVehiclesAction } from '@/server/actions/vehicles'
 import { listDriversAction } from '@/server/actions/drivers'
@@ -47,6 +48,7 @@ export function TripForm({ trip, onClose, onSuccess }: TripFormProps) {
   )
 
   const {
+    control,
     register,
     handleSubmit,
     watch,
@@ -577,11 +579,17 @@ export function TripForm({ trip, onClose, onSuccess }: TripFormProps) {
             </div>
             <div className="space-y-2">
               <Label htmlFor="startDateTime">Start Date Time</Label>
-              <Input
-                id="startDateTime"
-                type="datetime-local"
-                {...register('startDateTime')}
-                disabled={loading}
+              <Controller
+                name="startDateTime"
+                control={control}
+                render={({ field }) => (
+                  <DateTimePicker
+                    id="startDateTime"
+                    value={field.value}
+                    onChange={field.onChange}
+                    disabled={loading}
+                  />
+                )}
               />
               {errors.startDateTime && (
                 <p className="text-sm text-destructive">{errors.startDateTime.message as string}</p>
@@ -589,11 +597,17 @@ export function TripForm({ trip, onClose, onSuccess }: TripFormProps) {
             </div>
             <div className="space-y-2">
               <Label htmlFor="endDateTime">End Date Time</Label>
-              <Input
-                id="endDateTime"
-                type="datetime-local"
-                {...register('endDateTime')}
-                disabled={loading}
+              <Controller
+                name="endDateTime"
+                control={control}
+                render={({ field }) => (
+                  <DateTimePicker
+                    id="endDateTime"
+                    value={field.value}
+                    onChange={field.onChange}
+                    disabled={loading}
+                  />
+                )}
               />
               {errors.endDateTime && (
                 <p className="text-sm text-destructive">{errors.endDateTime.message as string}</p>

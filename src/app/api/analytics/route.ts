@@ -38,6 +38,13 @@ export async function POST(request: NextRequest) {
       }
     }
   } catch (error) {
+    if (error instanceof Error && error.message === 'Insufficient permissions to view analytics') {
+      return NextResponse.json(
+        { error: error.message, code: 'ANALYTICS_PERMISSION_DENIED' },
+        { status: 403 }
+      )
+    }
+
     console.error('Analytics POST error:', error)
     return NextResponse.json({ error: 'Failed to fetch analytics data' }, { status: 500 })
   }

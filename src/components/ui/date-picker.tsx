@@ -21,20 +21,26 @@ function parseDateValue(value: string): Date {
 }
 
 interface DatePickerProps {
+  id?: string
+  name?: string
   value?: string
   onChange?: (value: string) => void
   placeholder?: string
   disabled?: boolean
+  required?: boolean
   className?: string
   min?: string
   max?: string
 }
 
 export function DatePicker({
+  id,
+  name,
   value,
   onChange,
   placeholder = 'Pick a date',
   disabled,
+  required,
   className,
   min,
   max,
@@ -49,10 +55,12 @@ export function DatePicker({
   })
   const [selected, setSelected] = React.useState<string | null>(value || null)
   const wrapperRef = React.useRef<HTMLDivElement>(null)
+  const triggerRef = React.useRef<HTMLButtonElement>(null)
 
   React.useEffect(() => {
-    if (value) {
-      setSelected(value)
+    if (value !== undefined) {
+      setSelected(value || null)
+      if (!value) return
       const d = parseDateValue(value)
       if (!isNaN(d.getTime())) setViewDate(d)
     }
@@ -70,6 +78,19 @@ export function DatePicker({
 
   const year = viewDate.getFullYear()
   const month = viewDate.getMonth()
+  const currentYear = new Date().getFullYear()
+  const yearBounds = [year, currentYear - 100, currentYear + 50]
+  for (const bound of [min, max]) {
+    if (!bound) continue
+    const date = parseDateValue(bound)
+    if (!isNaN(date.getTime())) yearBounds.push(date.getFullYear())
+  }
+  const firstYear = Math.min(...yearBounds)
+  const lastYear = Math.max(...yearBounds)
+  const years = Array.from(
+    { length: lastYear - firstYear + 1 },
+    (_, index) => firstYear + index
+  )
   const daysInMonth = new Date(year, month + 1, 0).getDate()
   const firstDay = new Date(year, month, 1).getDay()
 
@@ -100,7 +121,6 @@ export function DatePicker({
     setOpen(false)
   }
 
-  const monthName = viewDate.toLocaleString('default', { month: 'long' })
   const weekdayNames = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
 
   const isDisabled = (day: number) => {
@@ -120,6 +140,8 @@ export function DatePicker({
   return (
     <div ref={wrapperRef} className={cn('relative', className)}>
       <Button
+        ref={triggerRef}
+        id={id}
         type="button"
         variant="outline"
         className={cn(
@@ -127,6 +149,7 @@ export function DatePicker({
           !selected && 'text-muted-foreground'
         )}
         disabled={disabled}
+        aria-required={required}
         onClick={() => setOpen(!open)}
       >
         {selected ? (
@@ -135,10 +158,29 @@ export function DatePicker({
           <span>{placeholder}</span>
         )}
       </Button>
+      {(name || required) && (
+        <input
+          type="text"
+          name={name}
+          value={selected || ''}
+          onChange={() => {}}
+          required={required}
+          disabled={disabled}
+          aria-hidden="true"
+          tabIndex={-1}
+          autoComplete="off"
+          className="pointer-events-none absolute h-px w-px overflow-hidden opacity-0"
+          onInvalid={(event) => {
+            event.preventDefault()
+            setOpen(true)
+            triggerRef.current?.focus()
+          }}
+        />
+      )}
 
       {open && (
         <div className="absolute z-50 mt-1 w-72 rounded-md border bg-popover p-3 shadow-lg">
-          <div className="flex items-center justify-between mb-2">
+          <div className="mb-2 flex items-center justify-between gap-1">
             <Button
               type="button"
               variant="ghost"
@@ -148,9 +190,32 @@ export function DatePicker({
             >
               <ChevronLeft className="h-4 w-4" />
             </Button>
-            <span className="text-sm font-medium">
-              {monthName} {year}
-            </span>
+            <div className="flex min-w-0 flex-1 items-center gap-1">
+              <select
+                aria-label="Month"
+                value={month}
+                onChange={(event) => setViewDate(new Date(year, Number(event.target.value), 1))}
+                className="h-8 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm"
+              >
+                {Array.from({ length: 12 }, (_, monthIndex) => (
+                  <option key={monthIndex} value={monthIndex}>
+                    {new Date(2020, monthIndex, 1).toLocaleString('default', { month: 'long' })}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Year"
+                value={year}
+                onChange={(event) => setViewDate(new Date(Number(event.target.value), month, 1))}
+                className="h-8 w-[78px] rounded-md border bg-background px-2 text-sm"
+              >
+                {years.map((optionYear) => (
+                  <option key={optionYear} value={optionYear}>
+                    {optionYear}
+                  </option>
+                ))}
+              </select>
+            </div>
             <Button
               type="button"
               variant="ghost"

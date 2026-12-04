@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
+import { DatePicker } from '@/components/ui/date-picker'
 
 const ACTION_COLORS: Record<string, string> = {
   CREATE: 'bg-green-100 text-green-800',
@@ -206,19 +207,21 @@ export function AuditLogsClient({ initialData, initialParams }: AuditLogsClientP
             />
           </div>
           <div className="min-w-[180px]">
-            <label className="text-sm font-medium mb-1 block">From Date</label>
-            <Input
-              type="date"
+            <label htmlFor="auditStartDate" className="text-sm font-medium mb-1 block">From Date</label>
+            <DatePicker
+              id="auditStartDate"
               value={params.startDate || ''}
-              onChange={(e) => handleFilterChange('startDate', e.target.value)}
+              onChange={(value) => handleFilterChange('startDate', value)}
+              className="w-full"
             />
           </div>
           <div className="min-w-[180px]">
-            <label className="text-sm font-medium mb-1 block">To Date</label>
-            <Input
-              type="date"
+            <label htmlFor="auditEndDate" className="text-sm font-medium mb-1 block">To Date</label>
+            <DatePicker
+              id="auditEndDate"
               value={params.endDate || ''}
-              onChange={(e) => handleFilterChange('endDate', e.target.value)}
+              onChange={(value) => handleFilterChange('endDate', value)}
+              className="w-full"
             />
           </div>
           <Button variant="outline" onClick={() => fetchLogs({})}>Clear Filters</Button>

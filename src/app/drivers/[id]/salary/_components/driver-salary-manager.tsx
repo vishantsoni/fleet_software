@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { DatePicker } from '@/components/ui/date-picker'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { listBankAccountsAction } from '@/server/actions/finance'
 import { useToast } from '@/components/ui/toast'
@@ -518,13 +519,12 @@ export function DriverSalaryManager({ driverId, driverName, baseSalary }: Driver
               </div>
               <div className="space-y-2">
                 <Label htmlFor="advanceDate">Date</Label>
-                <Input
+                <DatePicker
                   id="advanceDate"
-                  type="date"
                   required
                   value={advanceDate}
                   max={new Date().toISOString().slice(0, 10)}
-                  onChange={(event) => setAdvanceDate(event.target.value)}
+                  onChange={setAdvanceDate}
                   disabled={submitting || !!summary?.salaryPayment}
                 />
               </div>
@@ -591,13 +591,12 @@ export function DriverSalaryManager({ driverId, driverName, baseSalary }: Driver
             <form className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]" onSubmit={saveAttendance}>
               <div className="space-y-2">
                 <Label htmlFor="attendanceDate">Date</Label>
-                <Input
+                <DatePicker
                   id="attendanceDate"
-                  type="date"
                   required
                   value={attendanceDate}
                   max={new Date().toISOString().slice(0, 10)}
-                  onChange={(event) => setAttendanceDate(event.target.value)}
+                  onChange={setAttendanceDate}
                   disabled={submitting || !!summary?.salaryPayment}
                 />
               </div>
@@ -662,13 +661,12 @@ export function DriverSalaryManager({ driverId, driverName, baseSalary }: Driver
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="expenseDate">Date</Label>
-                  <Input
+                  <DatePicker
                     id="expenseDate"
-                    type="date"
                     required
                     value={expenseDate}
                     max={new Date().toISOString().slice(0, 10)}
-                    onChange={(event) => setExpenseDate(event.target.value)}
+                    onChange={setExpenseDate}
                     disabled={submitting || !!summary?.salaryPayment}
                   />
                 </div>
@@ -821,13 +819,12 @@ export function DriverSalaryManager({ driverId, driverName, baseSalary }: Driver
               </div>
               <div className="space-y-2">
                 <Label htmlFor="deductionDate">Date</Label>
-                <Input
+                <DatePicker
                   id="deductionDate"
-                  type="date"
                   required
                   value={deductionDate}
                   max={new Date().toISOString().slice(0, 10)}
-                  onChange={(event) => setDeductionDate(event.target.value)}
+                  onChange={setDeductionDate}
                   disabled={submitting || !!summary?.salaryPayment}
                 />
               </div>
@@ -875,13 +872,12 @@ export function DriverSalaryManager({ driverId, driverName, baseSalary }: Driver
             {!summary?.salaryPayment && (
               <div className="space-y-2">
                 <Label htmlFor="paidDate">Salary paid on</Label>
-                <Input
+                <DatePicker
                   id="paidDate"
-                  type="date"
                   required
                   value={paidDate}
                   max={new Date().toISOString().slice(0, 10)}
-                  onChange={(event) => setPaidDate(event.target.value)}
+                  onChange={setPaidDate}
                   disabled={loading || submitting || !summary}
                 />
               </div>

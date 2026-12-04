@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { DatePicker } from '@/components/ui/date-picker'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { listBankAccountsAction } from '@/server/actions/finance'
 import { useToast } from '@/components/ui/toast'
@@ -397,13 +398,12 @@ export function StaffSalaryManager({ staffId, staffName, baseSalary }: StaffSala
               </div>
               <div className="space-y-2">
                 <Label htmlFor="advanceDate">Date</Label>
-                <Input
+                <DatePicker
                   id="advanceDate"
-                  type="date"
                   required
                   value={advanceDate}
                   max={new Date().toISOString().slice(0, 10)}
-                  onChange={(event) => setAdvanceDate(event.target.value)}
+                  onChange={setAdvanceDate}
                   disabled={submitting || !!summary?.salaryPayment}
                 />
               </div>
@@ -458,13 +458,12 @@ export function StaffSalaryManager({ staffId, staffName, baseSalary }: StaffSala
             <form className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]" onSubmit={saveAttendance}>
               <div className="space-y-2">
                 <Label htmlFor="attendanceDate">Date</Label>
-                <Input
+                <DatePicker
                   id="attendanceDate"
-                  type="date"
                   required
                   value={attendanceDate}
                   max={new Date().toISOString().slice(0, 10)}
-                  onChange={(event) => setAttendanceDate(event.target.value)}
+                  onChange={setAttendanceDate}
                   disabled={submitting || !!summary?.salaryPayment}
                 />
               </div>

@@ -5,6 +5,8 @@ import { KPIs } from '@/types/analytics'
 import { formatCurrency, formatNumber } from '@/server/utils/formatters'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { DatePicker } from '@/components/ui/date-picker'
+import { NoPermissionScreen } from '@/components/no-permission-screen'
 import {
   Select,
   SelectTrigger,
@@ -35,6 +37,7 @@ interface AnalyticsContentProps {
 export function AnalyticsContent({ data }: AnalyticsContentProps) {
   const [period, setPeriod] = useState({ start: '', end: '' })
   const [loading, setLoading] = useState(false)
+  const [permissionDenied, setPermissionDenied] = useState(false)
   const [analyticsData, setAnalyticsData] = useState(data)
   const [workshops, setWorkshops] = useState<{ id: string; name: string }[]>([])
   const [selectedWorkshopId, setSelectedWorkshopId] = useState('')
@@ -60,6 +63,11 @@ export function AnalyticsContent({ data }: AnalyticsContentProps) {
         }),
       })
       const result = await res.json()
+      if (res.status === 403 && result.code === 'ANALYTICS_PERMISSION_DENIED') {
+        setPermissionDenied(true)
+        return
+      }
+      if (!res.ok) throw new Error(result.error || 'Failed to load analytics')
       setAnalyticsData({ kpis: result, chartData: [] })
     } catch (error) {
       console.error('Failed to load analytics:', error)
@@ -93,6 +101,8 @@ export function AnalyticsContent({ data }: AnalyticsContentProps) {
 
   const chartData = analyticsData?.chartData || []
 
+  if (permissionDenied) return <NoPermissionScreen />
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -101,18 +111,16 @@ export function AnalyticsContent({ data }: AnalyticsContentProps) {
           <p className="text-muted-foreground">Fleet performance and P&L insights</p>
         </div>
         <div className="flex items-center gap-4">
-          <input
-            type="date"
+          <DatePicker
             value={period.start}
-            onChange={(e) => setPeriod({ ...period, start: e.target.value })}
-            className="flex h-10 rounded-md border border-input bg-background px-3 py-2 text-sm"
+            onChange={(start) => setPeriod({ ...period, start })}
+            className="w-44"
           />
           <span className="text-muted-foreground">to</span>
-          <input
-            type="date"
+          <DatePicker
             value={period.end}
-            onChange={(e) => setPeriod({ ...period, end: e.target.value })}
-            className="flex h-10 rounded-md border border-input bg-background px-3 py-2 text-sm"
+            onChange={(end) => setPeriod({ ...period, end })}
+            className="w-44"
           />
           <div className="w-48">
             <Select value={selectedWorkshopId} onValueChange={setSelectedWorkshopId}>
