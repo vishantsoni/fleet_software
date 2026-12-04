@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { getServerSession } from 'next-auth'
 import prisma from '@/lib/prisma'
 import { authOptions } from '@/server/auth/options'
+import { writeAuditLog } from '@/lib/audit-log'
 
 async function requireAdmin() {
   const session = await getServerSession(authOptions)
@@ -30,6 +31,7 @@ export async function saveRoleAction(input: {
   const name = input.name.trim()
   if (!name) return { success: false, error: 'Role name is required' }
 
+  const before = input.id ? await prisma.role.findUnique({ where: { id: input.id } }) : null
   const role = input.id
     ? await prisma.role.update({
         where: { id: input.id },
@@ -38,6 +40,13 @@ export async function saveRoleAction(input: {
     : await prisma.role.create({
         data: { name, description: input.description?.trim() || null, permissions: input.permissions },
       })
+  await writeAuditLog({
+    entityType: 'Role',
+    entityId: role.id,
+    action: input.id ? 'UPDATE' : 'CREATE',
+    before,
+    after: role,
+  })
 
   revalidatePath('/roles')
   revalidatePath('/staff')
@@ -51,6 +60,7 @@ export async function deleteRoleAction(id: string) {
   if (role.isSystem) return { success: false, error: 'System roles cannot be deleted' }
   if (role._count.users > 0) return { success: false, error: 'Role is assigned to staff members' }
   await prisma.role.delete({ where: { id } })
+  await writeAuditLog({ entityType: 'Role', entityId: id, action: 'DELETE', before: role })
   revalidatePath('/roles')
   return { success: true }
 }
@@ -85,6 +95,7 @@ export async function saveStaffAction(input: {
   }
 
   if (input.id) {
+    const before = await prisma.user.findUnique({ where: { id: input.id } })
     const data: any = {
       name,
       email,
@@ -94,10 +105,11 @@ export async function saveStaffAction(input: {
        baseSalary: input.baseSalary ?? 0,
     }
     if (input.password?.trim()) data.passwordHash = await bcryptjs.hash(input.password.trim(), 10)
-    await prisma.user.update({ where: { id: input.id }, data })
+    const user = await prisma.user.update({ where: { id: input.id }, data })
+    await writeAuditLog({ entityType: 'User', entityId: input.id, action: 'UPDATE', before, after: user })
   } else {
     if (!input.password?.trim()) return { success: false, error: 'Password is required for new staff' }
-    await prisma.user.create({
+    const user = await prisma.user.create({
       data: {
         name,
         email,
@@ -107,6 +119,7 @@ export async function saveStaffAction(input: {
         passwordHash: await bcryptjs.hash(input.password.trim(), 10),
       },
     })
+    await writeAuditLog({ entityType: 'User', entityId: user.id, action: 'CREATE', after: user })
   }
 
   revalidatePath('/staff')
@@ -115,7 +128,9 @@ export async function saveStaffAction(input: {
 
 export async function setStaffActiveAction(id: string, isActive: boolean) {
   if (!(await requireAdmin())) return { success: false, error: 'Admin access required' }
-  await prisma.user.update({ where: { id }, data: { isActive } })
+  const before = await prisma.user.findUnique({ where: { id } })
+  const user = await prisma.user.update({ where: { id }, data: { isActive } })
+  await writeAuditLog({ entityType: 'User', entityId: id, action: 'UPDATE', before, after: user })
   revalidatePath('/staff')
   return { success: true }
 }

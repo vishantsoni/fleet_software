@@ -7,6 +7,7 @@ import prisma from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { CreateMaintenanceJobSchema, UpdateMaintenanceJobSchema } from '@/server/utils/validators'
 import { requirePermission } from '@/lib/permissions'
+import { writeAuditLog } from '@/lib/audit-log'
 
 async function checkAuth(action: 'read' | 'create' | 'update' | 'delete') {
   const session = await getServerSession(authOptions)
@@ -42,6 +43,7 @@ export async function createMaintenanceJobAction(input: z.infer<typeof CreateMai
       },
     })
 
+    await writeAuditLog({ entityType: 'MaintenanceJob', entityId: job.id, action: 'CREATE', after: job })
     revalidatePath('/maintenance')
     revalidatePath('/dashboard')
 
@@ -60,6 +62,7 @@ export async function updateMaintenanceJobAction(id: string, input: z.infer<type
 
   try {
     const validated = UpdateMaintenanceJobSchema.parse(input)
+    const before = await prisma.maintenanceJob.findUnique({ where: { id } })
 
     const totalCost = Number(validated.partsCost ?? 0) + Number(validated.labourCost ?? 0)
 
@@ -76,6 +79,7 @@ export async function updateMaintenanceJobAction(id: string, input: z.infer<type
       },
     })
 
+    await writeAuditLog({ entityType: 'MaintenanceJob', entityId: id, action: 'UPDATE', before, after: job })
     revalidatePath('/maintenance')
     revalidatePath(`/maintenance/${id}`)
 
@@ -97,6 +101,7 @@ export async function deleteMaintenanceJobAction(id: string) {
       where: { id },
     })
 
+    await writeAuditLog({ entityType: 'MaintenanceJob', entityId: id, action: 'DELETE', before: job })
     revalidatePath('/maintenance')
 
     return { success: true, data: job }

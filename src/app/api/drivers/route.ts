@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma, createPrismaWithUser } from '@/lib/prisma'
 import { getCurrentUserId } from '@/lib/auth'
+import { writeAuditLog } from '@/lib/audit-log'
 
 export async function GET(request: NextRequest) {
   try {
@@ -68,6 +69,7 @@ export async function POST(request: NextRequest) {
         aadharNumber: body.aadharNumber || null,
       },
     })
+    await writeAuditLog({ entityType: 'Driver', entityId: driver.id, action: 'CREATE', after: driver })
 
     return NextResponse.json({
       ...driver,
@@ -93,6 +95,7 @@ export async function PUT(request: NextRequest) {
     }
 
     const tx = createPrismaWithUser(userId)
+    const before = await prisma.driver.findUnique({ where: { id } })
     
     const driver = await tx.driver.update({
       where: { id, deletedAt: null },
@@ -101,6 +104,7 @@ export async function PUT(request: NextRequest) {
         licenseExpiry: data.licenseExpiry ? new Date(data.licenseExpiry) : undefined,
       },
     })
+    await writeAuditLog({ entityType: 'Driver', entityId: id, action: 'UPDATE', before, after: driver })
 
     return NextResponse.json({
       ...driver,
@@ -126,11 +130,13 @@ export async function DELETE(request: NextRequest) {
     }
 
     const tx = createPrismaWithUser(userId)
+    const before = await prisma.driver.findUnique({ where: { id } })
     
     await tx.driver.update({
       where: { id, deletedAt: null },
       data: { deletedAt: new Date(), deletedById: userId },
     })
+    await writeAuditLog({ entityType: 'Driver', entityId: id, action: 'DELETE', before })
 
     return NextResponse.json({ success: true })
   } catch (error) {

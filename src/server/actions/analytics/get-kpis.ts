@@ -55,6 +55,8 @@ export async function getKPIs({ workshopId, startDate, endDate }: GetKPIsOptions
     batteryAgg,
     driverSalaryAgg,
     staffSalaryAgg,
+    driverAdvanceAgg,
+    staffAdvanceAgg,
   ] = await Promise.all([
     prisma.fuelEntry.aggregate({
       where: hasDateFilter ? { entryDate: dateRange } : undefined,
@@ -87,10 +89,20 @@ export async function getKPIs({ workshopId, startDate, endDate }: GetKPIsOptions
       where: hasDateFilter ? { paidAt: dateRange } : undefined,
       _sum: { netSalary: true },
     }),
+    prisma.driverAdvance.aggregate({
+      where: hasDateFilter ? { advanceDate: dateRange } : undefined,
+      _sum: { amount: true },
+    }),
+    prisma.staffAdvance.aggregate({
+      where: hasDateFilter ? { advanceDate: dateRange } : undefined,
+      _sum: { amount: true },
+    }),
   ])
 
   const driverSalaryCost = Number(driverSalaryAgg._sum.netSalary || 0)
   const staffSalaryCost = Number(staffSalaryAgg._sum.netSalary || 0)
+  const driverAdvanceCost = Number(driverAdvanceAgg._sum.amount || 0)
+  const staffAdvanceCost = Number(staffAdvanceAgg._sum.amount || 0)
 
   const fuelCost = Number(fuelAgg._sum.totalAmount || 0)
   const maintenanceCost = Number(maintenanceAgg._sum.totalCost || 0)
@@ -105,7 +117,9 @@ export async function getKPIs({ workshopId, startDate, endDate }: GetKPIsOptions
     expenseCost +
     batteryCost +
     driverSalaryCost +
-    staffSalaryCost
+    staffSalaryCost +
+    driverAdvanceCost +
+    staffAdvanceCost
 
   const netProfit = totalRevenue - totalCost
   const fleetCpk = calculateCPK(totalCost, totalKm)
@@ -123,6 +137,8 @@ export async function getKPIs({ workshopId, startDate, endDate }: GetKPIsOptions
     activeDriverCount,
     driverSalaryCost,
     staffSalaryCost,
+    driverAdvanceCost,
+    staffAdvanceCost,
     breakdown: {
       fuel: fuelCost,
       maintenance: maintenanceCost,
@@ -131,6 +147,8 @@ export async function getKPIs({ workshopId, startDate, endDate }: GetKPIsOptions
       batteries: batteryCost,
       driverSalary: driverSalaryCost,
       staffSalary: staffSalaryCost,
+      driverAdvance: driverAdvanceCost,
+      staffAdvance: staffAdvanceCost,
     },
   }
 }

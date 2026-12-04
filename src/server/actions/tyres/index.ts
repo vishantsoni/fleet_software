@@ -7,6 +7,7 @@ import prisma from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { CreateTyreSchema, UpdateTyreSchema } from '@/server/utils/validators'
 import { requirePermission } from '@/lib/permissions'
+import { writeAuditLog } from '@/lib/audit-log'
 
 async function checkAuth(action: 'read' | 'create' | 'update' | 'delete') {
   const session = await getServerSession(authOptions)
@@ -24,6 +25,12 @@ export async function fitTyre(input: z.infer<typeof CreateTyreSchema>) {
   if (!auth.success) throw new Error(auth.error)
 
   const validated = CreateTyreSchema.parse(input)
+  if (
+    validated.removalOdometer != null &&
+    validated.removalOdometer <= validated.fittedOdometer
+  ) {
+    throw new Error('Removal KM must be greater than fitted KM.')
+  }
 
   const tyre = await prisma.tyre.create({
     data: validated,
@@ -33,6 +40,7 @@ export async function fitTyre(input: z.infer<typeof CreateTyreSchema>) {
     },
   })
 
+  await writeAuditLog({ entityType: 'Tyre', entityId: tyre.id, action: 'CREATE', after: tyre })
   revalidatePath('/tyres')
   revalidatePath('/dashboard')
 
@@ -44,6 +52,17 @@ export async function updateTyre(id: string, input: z.infer<typeof UpdateTyreSch
   if (!auth.success) throw new Error(auth.error)
 
   const validated = UpdateTyreSchema.parse(input)
+  const existing = await prisma.tyre.findUnique({ where: { id } })
+  if (!existing) throw new Error('Tyre not found.')
+
+  const fittedOdometer = validated.fittedOdometer ?? existing.fittedOdometer
+  const removalOdometer =
+    validated.removalOdometer === undefined
+      ? existing.removalOdometer
+      : validated.removalOdometer
+  if (removalOdometer != null && removalOdometer <= fittedOdometer) {
+    throw new Error('Removal KM must be greater than fitted KM.')
+  }
 
   const tyre = await prisma.tyre.update({
     where: { id },
@@ -54,6 +73,7 @@ export async function updateTyre(id: string, input: z.infer<typeof UpdateTyreSch
     },
   })
 
+  await writeAuditLog({ entityType: 'Tyre', entityId: id, action: 'UPDATE', before: existing, after: tyre })
   revalidatePath('/tyres')
   revalidatePath('/dashboard')
 
@@ -92,6 +112,7 @@ export async function removeTyre(id: string, removalOdometer: number) {
     },
   })
 
+  await writeAuditLog({ entityType: 'Tyre', entityId: id, action: 'UPDATE', before: tyre, after: updated })
   revalidatePath('/tyres')
 
   return updated
@@ -101,6 +122,7 @@ export async function scrapTyre(id: string) {
   const auth = await checkAuth('update')
   if (!auth.success) throw new Error(auth.error)
 
+  const before = await prisma.tyre.findUnique({ where: { id } })
   const tyre = await prisma.tyre.update({
     where: { id },
     data: {
@@ -112,6 +134,7 @@ export async function scrapTyre(id: string) {
     },
   })
 
+  await writeAuditLog({ entityType: 'Tyre', entityId: id, action: 'UPDATE', before, after: tyre })
   revalidatePath('/tyres')
 
   return tyre
@@ -127,6 +150,7 @@ export async function deleteTyre(id: string) {
   }
 
   await prisma.tyre.delete({ where: { id } })
+  await writeAuditLog({ entityType: 'Tyre', entityId: id, action: 'DELETE', before: existing })
 
   revalidatePath('/tyres')
   revalidatePath('/dashboard')

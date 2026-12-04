@@ -2,6 +2,7 @@ import prisma from '@/lib/prisma'
 import type { Prisma } from '@prisma/client'
 import { Decimal } from '@prisma/client/runtime/library'
 import { calculateFuelMetrics } from '@/server/utils/calculations'
+import { writeAuditLog } from '@/lib/audit-log'
 
 export class FuelService {
   static async previewMetrics(input: {
@@ -219,6 +220,7 @@ export class FuelService {
       return tx.fuelEntry.findUniqueOrThrow({ where: { id: created.id } })
     })
 
+    await writeAuditLog({ entityType: 'FuelEntry', entityId: entry.id, action: 'CREATE', after: entry })
     return this.transformEntry(entry)
   }
 
@@ -233,6 +235,9 @@ export class FuelService {
     totalAmount: number
     odometerReading: number
   }>) {
+    const before = await prisma.fuelEntry.findUnique({ where: { id } })
+    if (!before) throw new Error('Fuel entry not found')
+
     const entry = await prisma.$transaction(async (tx) => {
       const existing = await tx.fuelEntry.findUnique({ where: { id } })
       if (!existing) throw new Error('Fuel entry not found')
@@ -265,10 +270,14 @@ export class FuelService {
       return tx.fuelEntry.findUniqueOrThrow({ where: { id: updated.id } })
     })
 
+    await writeAuditLog({ entityType: 'FuelEntry', entityId: id, action: 'UPDATE', before, after: entry })
     return this.transformEntry(entry)
   }
 
   static async delete(id: string) {
+    const before = await prisma.fuelEntry.findUnique({ where: { id } })
+    if (!before) throw new Error('Fuel entry not found')
+
     await prisma.$transaction(async (tx) => {
       const existing = await tx.fuelEntry.findUnique({ where: { id } })
       if (!existing) throw new Error('Fuel entry not found')
@@ -277,6 +286,7 @@ export class FuelService {
       await this.recalculateVehicleMetrics(tx, existing.vehicleId)
     })
 
+    await writeAuditLog({ entityType: 'FuelEntry', entityId: id, action: 'DELETE', before })
     return { success: true }
   }
 

@@ -9,6 +9,7 @@ import { revalidatePath } from 'next/cache'
 import { CreateDocumentSchema, UpdateDocumentSchema } from '@/server/utils/validators'
 import { calculateDaysToExpiry, calculateAlertStatus } from '@/server/utils/calculations'
 import { requirePermission } from '@/lib/permissions'
+import { writeAuditLog } from '@/lib/audit-log'
 
 async function checkComplianceAuth(action: 'read' | 'create' | 'update' | 'delete') {
   const session = await getServerSession(authOptions)
@@ -45,6 +46,7 @@ export async function createVehicleDocument(
     },
   })
 
+  await writeAuditLog({ entityType: 'VehicleDocument', entityId: document.id, action: 'CREATE', after: document })
   revalidatePath('/compliance')
   revalidatePath(`/vehicles/${vehicleId}`)
 
@@ -59,6 +61,7 @@ export async function deleteVehicleDocument(id: string) {
   if (!document) throw new Error('Document not found')
 
   await prisma.vehicleDocument.delete({ where: { id } })
+  await writeAuditLog({ entityType: 'VehicleDocument', entityId: id, action: 'DELETE', before: document })
 
   if (document.fileUrl) {
     const filename = document.fileUrl.split('/').pop()
@@ -101,6 +104,7 @@ export async function createDriverDocument(
     },
   })
 
+  await writeAuditLog({ entityType: 'DriverDocument', entityId: document.id, action: 'CREATE', after: document })
   revalidatePath('/compliance')
   revalidatePath(`/drivers/${driverId}`)
 
@@ -125,6 +129,7 @@ export async function updateDocument(
   }
 
   if (entityType === 'VEHICLE') {
+    const before = await prisma.vehicleDocument.findUnique({ where: { id } })
     const document = await prisma.vehicleDocument.update({
       where: { id },
       data,
@@ -133,11 +138,13 @@ export async function updateDocument(
       },
     })
 
+    await writeAuditLog({ entityType: 'VehicleDocument', entityId: id, action: 'UPDATE', before, after: document })
     revalidatePath('/compliance')
     revalidatePath(`/vehicles/${document.vehicleId}`)
 
     return document
   } else {
+    const before = await prisma.driverDocument.findUnique({ where: { id } })
     const document = await prisma.driverDocument.update({
       where: { id },
       data,
@@ -146,6 +153,7 @@ export async function updateDocument(
       },
     })
 
+    await writeAuditLog({ entityType: 'DriverDocument', entityId: id, action: 'UPDATE', before, after: document })
     revalidatePath('/compliance')
     revalidatePath(`/drivers/${document.driverId}`)
 
@@ -167,6 +175,7 @@ export async function renewDocument(
   const alertStatus = calculateAlertStatus(daysToExpiry)
 
   if (entityType === 'VEHICLE') {
+    const before = await prisma.vehicleDocument.findUnique({ where: { id } })
     const document = await prisma.vehicleDocument.update({
       where: { id },
       data: {
@@ -180,11 +189,13 @@ export async function renewDocument(
       },
     })
 
+    await writeAuditLog({ entityType: 'VehicleDocument', entityId: id, action: 'UPDATE', before, after: document })
     revalidatePath('/compliance')
     revalidatePath(`/vehicles/${document.vehicleId}`)
 
     return document
   } else {
+    const before = await prisma.driverDocument.findUnique({ where: { id } })
     const document = await prisma.driverDocument.update({
       where: { id },
       data: {
@@ -198,6 +209,7 @@ export async function renewDocument(
       },
     })
 
+    await writeAuditLog({ entityType: 'DriverDocument', entityId: id, action: 'UPDATE', before, after: document })
     revalidatePath('/compliance')
     revalidatePath(`/drivers/${document.driverId}`)
 
@@ -253,6 +265,7 @@ export async function deleteDriverDocument(id: string) {
   if (!document) throw new Error('Document not found')
 
   await prisma.driverDocument.delete({ where: { id } })
+  await writeAuditLog({ entityType: 'DriverDocument', entityId: id, action: 'DELETE', before: document })
 
   if (document.fileUrl) {
     const filename = document.fileUrl.split('/').pop()

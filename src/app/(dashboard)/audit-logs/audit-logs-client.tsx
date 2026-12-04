@@ -36,6 +36,7 @@ const ENTITY_ICONS: Record<string, string> = {
   DriverAttendance: '📅',
   DriverVehicleExpense: '💰',
   DriverMiscDeduction: '💰',
+  StaffVehicleExpense: '💰',
   Warehouse: '🏭',
   Part: '🔩',
   Customer: '🏢',
@@ -114,7 +115,7 @@ export function AuditLogsClient({ initialData, initialParams }: AuditLogsClientP
   }
 
   const handleFilterChange = (key: string, value: string) => {
-    fetchLogs({ ...params, [key]: value || undefined })
+    fetchLogs({ ...params, [key]: value === 'all' ? undefined : value || undefined })
   }
 
   const handlePageChange = (newPage: number) => {
@@ -138,7 +139,7 @@ export function AuditLogsClient({ initialData, initialParams }: AuditLogsClientP
     return Object.entries(changes).map(([field, { old, new: newVal }]) => (
       <div key={field} className="text-xs font-mono">
         <span className="text-muted-foreground">{field}:</span>{' '}
-        <span className="text-red-600 line-through">{-old === null ? '—' : JSON.stringify(old)}</span>
+        <span className="text-red-600 line-through">{old === null ? '—' : JSON.stringify(old)}</span>
         {' → '}
         <span className="text-green-600">{newVal === null ? '—' : JSON.stringify(newVal)}</span>
       </div>
@@ -174,11 +175,11 @@ export function AuditLogsClient({ initialData, initialParams }: AuditLogsClientP
           </div>
           <div className="min-w-[180px]">
             <label className="text-sm font-medium mb-1 block">Entity Type</label>
-            <Select value={params.entityType || ''} onValueChange={(v) => handleFilterChange('entityType', v)}>
+            <Select value={params.entityType || 'all'} onValueChange={(v) => handleFilterChange('entityType', v)}>
               <SelectTrigger><SelectValue placeholder="All types" /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All</SelectItem>
-                {['User', 'Driver', 'Vehicle', 'Trip', 'Expense', 'FuelEntry', 'MaintenanceJob', 'Tyre', 'Battery', 'StockItem', 'StockMovement', 'StaffAdvance', 'StaffSalaryPayment', 'StaffAttendance', 'DriverAdvance', 'DriverSalaryPayment', 'DriverAttendance', 'DriverVehicleExpense', 'DriverMiscDeduction', 'Warehouse', 'Part', 'Customer', 'Workshop', 'BankAccount', 'Role', 'DriverDocument', 'VehicleDocument'].map(type => (
+                <SelectItem value="all">All</SelectItem>
+                {['User', 'Driver', 'Vehicle', 'Trip', 'Expense', 'FuelEntry', 'MaintenanceJob', 'Tyre', 'Battery', 'StockItem', 'StockMovement', 'StaffAdvance', 'StaffSalaryPayment', 'StaffAttendance', 'StaffVehicleExpense', 'DriverAdvance', 'DriverSalaryPayment', 'DriverAttendance', 'DriverVehicleExpense', 'DriverMiscDeduction', 'Warehouse', 'Part', 'Customer', 'Workshop', 'BankAccount', 'Role', 'DriverDocument', 'VehicleDocument'].map(type => (
                   <SelectItem key={type} value={type}>{type}</SelectItem>
                 ))}
               </SelectContent>
@@ -186,10 +187,10 @@ export function AuditLogsClient({ initialData, initialParams }: AuditLogsClientP
           </div>
           <div className="min-w-[180px]">
             <label className="text-sm font-medium mb-1 block">Action</label>
-            <Select value={params.action || ''} onValueChange={(v) => handleFilterChange('action', v)}>
+            <Select value={params.action || 'all'} onValueChange={(v) => handleFilterChange('action', v)}>
               <SelectTrigger><SelectValue placeholder="All actions" /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All</SelectItem>
+                <SelectItem value="all">All</SelectItem>
                 <SelectItem value="CREATE">Create</SelectItem>
                 <SelectItem value="UPDATE">Update</SelectItem>
                 <SelectItem value="DELETE">Delete</SelectItem>

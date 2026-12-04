@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
+import { writeAuditLog } from '@/lib/audit-log'
 
 const AdvanceSchema = z.object({
   amount: z.coerce.number().positive().multipleOf(0.01),
@@ -188,13 +189,14 @@ export async function addstaffAdvance(staffId: string, input: unknown, monthValu
     throw new Error('Advance date cannot be in the future.')
   }
 
-  await prisma.$transaction(async (transaction) => {
+  const advance = await prisma.$transaction(async (transaction) => {
     await ensureSalaryMonthEditable(transaction, staffId, period)
 
-    await transaction.staffAdvance.create({
+    return transaction.staffAdvance.create({
       data: { staffId, amount: data.amount, advanceDate: data.advanceDate, bankAccountId: data.bankAccountId ?? null, notes: data.notes },
     })
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
+  await writeAuditLog({ entityType: 'StaffAdvance', entityId: advance.id, action: 'CREATE', after: advance })
   revalidatePath(`/staff/${staffId}`)
   revalidatePath(`/staff/${staffId}/salary`)
 }
@@ -209,17 +211,28 @@ export async function savestaffAttendance(staffId: string, input: unknown, month
     throw new Error('Attendance date cannot be in the future.')
   }
 
-  await prisma.$transaction(async (transaction) => {
+  const attendance = await prisma.$transaction(async (transaction) => {
     await ensureSalaryMonthEditable(transaction, staffId, period)
-    await transaction.staffAttendance.upsert({
+    const before = await transaction.staffAttendance.findUnique({
+      where: { staffId_attendanceDate: { staffId, attendanceDate: data.attendanceDate } },
+    })
+    const after = await transaction.staffAttendance.upsert({
       where: {
         staffId_attendanceDate: { staffId, attendanceDate: data.attendanceDate },
       },
       create: { staffId, ...data },
       update: { status: data.status },
     })
+    return { before, after }
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
 
+  await writeAuditLog({
+    entityType: 'StaffAttendance',
+    entityId: attendance.after.id,
+    action: attendance.before ? 'UPDATE' : 'CREATE',
+    before: attendance.before,
+    after: attendance.after,
+  })
   revalidatePath(`/drivers/${staffId}/salary`)
 }
 
@@ -233,20 +246,21 @@ export async function addstaffVehicleExpense(staffId: string, input: unknown, mo
     throw new Error('Expense date cannot be in the future.')
   }
 
-  await prisma.$transaction(async (transaction) => {
+  const expense = await prisma.$transaction(async (transaction) => {
     await ensureSalaryMonthEditable(transaction, staffId, period)
-    await transaction.staffVehicleExpense.create({
+    return transaction.staffVehicleExpense.create({
       data: { staffId, ...data },
     })
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
 
+  await writeAuditLog({ entityType: 'StaffVehicleExpense', entityId: expense.id, action: 'CREATE', after: expense })
   revalidatePath(`/drivers/${staffId}/salary`)
 }
 
 export async function settleStaffSalary(staffId: string, monthValue: string) {
   const period = parseSalaryMonth(monthValue)
 
-  await prisma.$transaction(async (transaction) => {
+  const payment = await prisma.$transaction(async (transaction) => {
     const staff = await transaction.user.findUnique({
       where: { id: staffId },
       select: { baseSalary: true },
@@ -308,7 +322,7 @@ export async function settleStaffSalary(staffId: string, monthValue: string) {
     const expenseReimbursed = new Prisma.Decimal(0)
     const netSalary = Prisma.Decimal.max(earnedSalary.minus(advanceDeducted), 0).plus(expenseReimbursed)
 
-    await transaction.staffSalaryPayment.create({
+    return transaction.staffSalaryPayment.create({
       data: {
         staffId,
         salaryYear: period.year,
@@ -322,6 +336,7 @@ export async function settleStaffSalary(staffId: string, monthValue: string) {
     })
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
 
+  await writeAuditLog({ entityType: 'StaffSalaryPayment', entityId: payment.id, action: 'CREATE', after: payment })
   revalidatePath(`/staff/${staffId}`)
   revalidatePath(`/staff/${staffId}/salary`)
 }
@@ -330,45 +345,48 @@ export async function settleStaffSalary(staffId: string, monthValue: string) {
 export async function deleteStaffSalaryPayment(staffId: string, monthValue: string) {
   const period = parseSalaryMonth(monthValue)
 
-  await prisma.$transaction(async (transaction) => {
+  const payment = await prisma.$transaction(async (transaction) => {
     const payment = await transaction.staffSalaryPayment.findUnique({
       where: { staffId_salaryYear_salaryMonth: { staffId, salaryYear: period.year, salaryMonth: period.month } },
     })
     if (!payment) throw new Error('Paid salary not found.')
 
     await transaction.staffSalaryPayment.delete({ where: { id: payment.id } })
+    return payment
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
 
+  await writeAuditLog({ entityType: 'StaffSalaryPayment', entityId: payment.id, action: 'DELETE', before: payment })
   revalidatePath(/staff/)
   revalidatePath(/staff//salary)
 }
 
 export async function deleteStaffVehicleExpense(staffId: string, expenseId: string, monthValue: string) {
   const period = parseSalaryMonth(monthValue)
-  await prisma.$transaction(async (transaction) => {
+  const expense = await prisma.$transaction(async (transaction) => {
     await ensureSalaryMonthEditable(transaction, staffId, period)
-    const existing = await transaction.staffVehicleExpense.findFirst({ where: { id: expenseId, staffId }, select: { id: true } })
+    const existing = await transaction.staffVehicleExpense.findFirst({ where: { id: expenseId, staffId } })
     if (!existing) throw new Error('Expense not found.')
     await transaction.staffVehicleExpense.delete({ where: { id: expenseId } })
+    return existing
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
+  await writeAuditLog({ entityType: 'StaffVehicleExpense', entityId: expense.id, action: 'DELETE', before: expense })
   revalidatePath(/staff//salary)
 }
 
 export async function deleteStaffAdvance(staffId: string, advanceId: string, monthValue: string) {
   const period = parseSalaryMonth(monthValue)
 
-  await prisma.$transaction(async (transaction) => {
+  const advance = await prisma.$transaction(async (transaction) => {
     await ensureSalaryMonthEditable(transaction, staffId, period)
 
-    const existing = await transaction.staffAdvance.findFirst({
-      where: { id: advanceId, staffId },
-      select: { id: true },
-    })
+    const existing = await transaction.staffAdvance.findFirst({ where: { id: advanceId, staffId } })
     if (!existing) throw new Error('Advance not found.')
 
     await transaction.staffAdvance.delete({ where: { id: advanceId } })
+    return existing
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
 
+  await writeAuditLog({ entityType: 'StaffAdvance', entityId: advance.id, action: 'DELETE', before: advance })
   revalidatePath(`/staff/${staffId}`)
   revalidatePath(`/staff/${staffId}/salary`)
 }

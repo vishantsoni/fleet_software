@@ -6,7 +6,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
-import { createBankAccountAction, setBankAccountActiveAction } from '@/server/actions/finance'
+import {
+  createBankAccountAction,
+  deleteBankAccountAction,
+  setBankAccountActiveAction,
+} from '@/server/actions/finance'
 
 interface BankAccount {
   id: string
@@ -67,6 +71,29 @@ export function BankAccountsManager({ accounts }: { accounts: BankAccount[] }) {
     }
   }
 
+  const deleteAccount = async (account: BankAccount) => {
+    if (!confirm(`Delete ${account.bankName} (${account.accountNumber})? It will be hidden from account lists.`)) return
+
+    setUpdatingId(account.id)
+    try {
+      const result = await deleteBankAccountAction(account.id)
+      if (!result.success) {
+        toast({ title: 'Could not delete account', description: result.error, variant: 'destructive' })
+        return
+      }
+      toast({ title: 'Bank account deleted' })
+      router.refresh()
+    } catch (error) {
+      toast({
+        title: 'Could not delete account',
+        description: error instanceof Error ? error.message : 'Unexpected error while deleting the bank account.',
+        variant: 'destructive',
+      })
+    } finally {
+      setUpdatingId(null)
+    }
+  }
+
   return (
     <div className="space-y-6">
       <form onSubmit={addAccount} className="grid gap-4 rounded-lg border bg-card p-6 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
@@ -100,14 +127,24 @@ export function BankAccountsManager({ accounts }: { accounts: BankAccount[] }) {
                 <td className="p-3">{account.accountNumber}</td>
                 <td className="p-3">{account.isActive ? 'Active' : 'Inactive'}</td>
                 <td className="p-3 text-right">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={updatingId === account.id}
-                    onClick={() => void toggleAccount(account)}
-                  >
-                    {account.isActive ? 'Deactivate' : 'Activate'}
-                  </Button>
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={updatingId === account.id}
+                      onClick={() => void toggleAccount(account)}
+                    >
+                      {account.isActive ? 'Deactivate' : 'Activate'}
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      disabled={updatingId === account.id}
+                      onClick={() => void deleteAccount(account)}
+                    >
+                      Delete
+                    </Button>
+                  </div>
                 </td>
               </tr>
             ))}

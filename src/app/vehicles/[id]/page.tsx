@@ -9,6 +9,7 @@ import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { WhatsAppDocumentShare } from '@/app/_components/whatsapp-document-share'
 import { DeleteVehicleDocumentButton } from '@/app/vehicles/_components/delete-vehicle-document-button'
+import { formatCurrency, formatDate, formatNumber } from '@/server/utils/formatters'
 
 interface VehicleDetailPageProps {
   params: Promise<{ id: string }>
@@ -44,6 +45,7 @@ async function VehicleDetail({ id }: { id: string }) {
           <TabsTrigger value="fuel">Fuel ({vehicle.fuelEntries?.length || 0})</TabsTrigger>
           <TabsTrigger value="maintenance">Maintenance ({vehicle.maintenanceJobs?.length || 0})</TabsTrigger>
           <TabsTrigger value="tyres">Tyres ({vehicle.tyres?.length || 0})</TabsTrigger>
+          <TabsTrigger value="batteries">Batteries ({vehicle.batteries?.length || 0})</TabsTrigger>
           <TabsTrigger value="documents">Documents ({vehicle.vehicleDocuments?.length || 0})</TabsTrigger>
         </TabsList>
 
@@ -110,21 +112,89 @@ async function VehicleDetail({ id }: { id: string }) {
             </CardHeader>
             <CardContent>
               {vehicle.trips && vehicle.trips.length > 0 ? (
-                <div className="space-y-2">
-                  {vehicle.trips.map((trip) => (
-                    <div key={trip.id} className="flex items-center justify-between p-3 border rounded">
-                      <div>
-                        <p className="font-medium">{trip.origin} → {trip.destination}</p>
-                        <p className="text-sm text-muted-foreground">
-                          {new Date(trip.tripDate).toLocaleDateString()} - {trip.status}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <p className="font-medium">{trip.totalKm} km</p>
-                        <p className="text-sm text-muted-foreground">₹{trip.freightAmount}</p>
-                      </div>
-                    </div>
-                  ))}
+                <div className="overflow-x-auto">
+                  <table className="min-w-[1800px] w-full text-sm">
+                    <thead>
+                      <tr className="border-b bg-muted/50 text-left">
+                        <th className="p-3 font-medium">Type</th>
+                        <th className="p-3 font-medium">Date</th>
+                        <th className="p-3 font-medium">Driver</th>
+                        <th className="p-3 font-medium">Party Name</th>
+                        <th className="p-3 font-medium">Docket No</th>
+                        <th className="p-3 font-medium">Assigned By</th>
+                        <th className="p-3 font-medium">POD Status</th>
+                        <th className="p-3 font-medium">Origin</th>
+                        <th className="p-3 font-medium">Destination</th>
+                        <th className="p-3 text-right font-medium">KM</th>
+                        <th className="p-3 text-right font-medium">Freight Amount</th>
+                        <th className="p-3 text-right font-medium">Revenue</th>
+                        <th className="p-3 text-right font-medium">Advance</th>
+                        <th className="p-3 text-right font-medium">Commission Deduct</th>
+                        <th className="p-3 text-right font-medium">Balance</th>
+                        <th className="p-3 font-medium">Received In</th>
+                        <th className="p-3 font-medium">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {vehicle.trips.map((trip) => (
+                        <tr key={trip.id} className="border-b last:border-0">
+                          <td className="p-3">{trip.tripType.replace(/_/g, ' ')}</td>
+                          <td className="p-3">{formatDate(trip.tripDate)}</td>
+                          <td className="p-3">{trip.driver?.fullName || '-'}</td>
+                          <td className="p-3">{trip.partyName || trip.customer?.name || '-'}</td>
+                          <td className="p-3">{trip.socketNo || '-'}</td>
+                          <td className="p-3">{trip.assignedBy || '-'}</td>
+                          <td className="p-3">
+                            <Badge
+                              variant={
+                                trip.podStatus === 'RECEIVED'
+                                  ? 'success'
+                                  : trip.podStatus === 'SENT'
+                                    ? 'secondary'
+                                    : 'warning'
+                              }
+                            >
+                              {(trip.podStatus || 'PENDING').replace(/_/g, ' ')}
+                            </Badge>
+                          </td>
+                          <td className="p-3">
+                            <Link href={`/trips/${trip.id}`} className="text-primary hover:underline">
+                              {trip.origin}
+                            </Link>
+                          </td>
+                          <td className="p-3">{trip.destination}</td>
+                          <td className="p-3 text-right">{formatNumber(trip.totalKm, 1)}</td>
+                          <td className="p-3 text-right">{formatCurrency(trip.freightAmount)}</td>
+                          <td className="p-3 text-right">{formatCurrency(trip.revenue)}</td>
+                          <td className="p-3 text-right">{formatCurrency(trip.advance || 0)}</td>
+                          <td className="p-3 text-right">{formatCurrency(trip.commissionDeduct || 0)}</td>
+                          <td className="p-3 text-right">
+                            {formatCurrency(trip.revenue - (trip.advance || 0) - (trip.commissionDeduct || 0))}
+                          </td>
+                          <td className="p-3">
+                            {trip.bankAccount
+                              ? `${trip.bankAccount.bankName} - ${trip.bankAccount.accountNumber}`
+                              : '-'}
+                          </td>
+                          <td className="p-3">
+                            <Badge
+                              variant={
+                                trip.status === 'COMPLETED'
+                                  ? 'success'
+                                  : trip.status === 'CANCELLED'
+                                    ? 'destructive'
+                                    : trip.status === 'IN_PROGRESS'
+                                      ? 'secondary'
+                                      : 'warning'
+                              }
+                            >
+                              {trip.status.replace(/_/g, ' ')}
+                            </Badge>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               ) : (
                 <p className="text-muted-foreground">No trips found.</p>
@@ -220,6 +290,66 @@ async function VehicleDetail({ id }: { id: string }) {
                 </div>
               ) : (
                 <p className="text-muted-foreground">No tyres found.</p>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="batteries">
+          <Card>
+            <CardHeader>
+              <CardTitle>Battery List</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {vehicle.batteries?.length ? (
+                <div className="overflow-x-auto">
+                  <table className="min-w-[1400px] w-full text-sm">
+                    <thead>
+                      <tr className="border-b bg-muted/50 text-left">
+                        <th className="p-3 font-medium">Driver</th>
+                        <th className="p-3 font-medium">Brand</th>
+                        <th className="p-3 font-medium">Vendor</th>
+                        <th className="p-3 font-medium">Battery Type</th>
+                        <th className="p-3 font-medium">Model</th>
+                        <th className="p-3 font-medium">Serial</th>
+                        <th className="p-3 font-medium">Purchase Date</th>
+                        <th className="p-3 text-right font-medium">Cost</th>
+                        <th className="p-3 text-right font-medium">Warranty (mo)</th>
+                        <th className="p-3 text-right font-medium">Fitted Odometer</th>
+                        <th className="p-3 text-right font-medium">Removal Odometer</th>
+                        <th className="p-3 font-medium">Status</th>
+                        <th className="p-3 font-medium">Bill</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {vehicle.batteries.map((battery) => (
+                        <tr key={battery.id} className="border-b last:border-0">
+                          <td className="p-3">{battery.driver?.fullName || '—'}</td>
+                          <td className="p-3">{battery.brand}</td>
+                          <td className="p-3">{battery.vendorName || '—'}</td>
+                          <td className="p-3">{battery.batteryType || '—'}</td>
+                          <td className="p-3">{battery.model || '—'}</td>
+                          <td className="p-3">{battery.serialNumber || '—'}</td>
+                          <td className="p-3">{formatDate(battery.purchaseDate)}</td>
+                          <td className="p-3 text-right">{formatCurrency(battery.purchaseCost)}</td>
+                          <td className="p-3 text-right">{battery.warrantyMonths}</td>
+                          <td className="p-3 text-right">{battery.fittedOdometer}</td>
+                          <td className="p-3 text-right">{battery.removalOdometer ?? '—'}</td>
+                          <td className="p-3">{battery.status}</td>
+                          <td className="p-3">
+                            {battery.billUrl ? (
+                              <a href={battery.billUrl} target="_blank" rel="noreferrer" className="underline">
+                                View bill
+                              </a>
+                            ) : '—'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="text-muted-foreground">No batteries found for this vehicle.</p>
               )}
             </CardContent>
           </Card>

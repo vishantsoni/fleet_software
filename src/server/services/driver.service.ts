@@ -2,6 +2,7 @@ import prisma from '@/lib/prisma'
 import { CreateDriverSchema, type CreateDriverInput } from '@/types/driver'
 import { Decimal } from '@prisma/client/runtime/library'
 import type { DocumentType as PrismaDocumentType } from '@prisma/client'
+import { writeAuditLog } from '@/lib/audit-log'
 
 export class DriverService {
   static async create(input: { fullName: string }) {
@@ -20,6 +21,7 @@ export class DriverService {
       },
     })
 
+    await writeAuditLog({ entityType: 'Driver', entityId: driver.id, action: 'CREATE', after: driver })
     return {
       ...driver,
       baseSalary: Number(driver.baseSalary),
@@ -28,6 +30,7 @@ export class DriverService {
 
   static async update(id: string, input: Partial<CreateDriverInput>) {
     const validated = CreateDriverSchema.partial().parse({ ...input, id })
+    const before = await prisma.driver.findUnique({ where: { id } })
 
     const data: Record<string, unknown> = { ...validated }
     if (data.licenseNumber) {
@@ -42,6 +45,7 @@ export class DriverService {
       data,
     })
 
+    await writeAuditLog({ entityType: 'Driver', entityId: id, action: 'DELETE', before, after: driver })
     return {
       ...driver,
       baseSalary: Number(driver.baseSalary),
@@ -60,10 +64,12 @@ export class DriverService {
       throw new Error('Cannot delete driver with active trips')
     }
 
-    await prisma.driver.update({
+    const before = await prisma.driver.findUnique({ where: { id } })
+    const driver = await prisma.driver.update({
       where: { id },
       data: { status: 'INACTIVE' },
     })
+    await writeAuditLog({ entityType: 'Driver', entityId: id, action: 'UPDATE', before, after: driver })
   }
 
   static async findById(id: string) {
@@ -73,6 +79,12 @@ export class DriverService {
         trips: {
           take: 10,
           orderBy: { tripDate: 'desc' },
+          include: {
+            driver: { select: { fullName: true } },
+            vehicle: { select: { vehicleNo: true } },
+            customer: { select: { name: true } },
+            bankAccount: { select: { bankName: true, accountNumber: true } },
+          },
         },
         driverDocuments: {
           orderBy: { expiryDate: 'asc' },
@@ -90,6 +102,8 @@ export class DriverService {
         totalKm: Number(trip.totalKm),
         freightAmount: Number(trip.freightAmount),
         revenue: Number(trip.revenue),
+        advance: Number(trip.advance),
+        commissionDeduct: Number(trip.commissionDeduct),
       })),
       driverDocuments: driver.driverDocuments.map((doc) => ({
         ...doc,
@@ -139,7 +153,7 @@ export class DriverService {
       where.status = status
     }
 
-    const [drivers, total, salaryGroups, advanceGroups] = await Promise.all([
+    const [drivers, total, salaryGroups, advanceGroups, allTimeSalaryGroups, allTimeAdvanceGroups] = await Promise.all([
       prisma.driver.findMany({
         where,
         skip,
@@ -162,6 +176,14 @@ export class DriverService {
         },
         _sum: { amount: true },
       }),
+      prisma.driverSalaryPayment.groupBy({
+        by: ['driverId'],
+        _sum: { netSalary: true },
+      }),
+      prisma.driverAdvance.groupBy({
+        by: ['driverId'],
+        _sum: { amount: true },
+      }),
     ])
 
     const salaryMap = new Map(
@@ -170,15 +192,24 @@ export class DriverService {
     const advanceMap = new Map(
       advanceGroups.map((g) => [g.driverId, Number(g._sum.amount || 0)])
     )
+    const allTimeSalaryMap = new Map(
+      allTimeSalaryGroups.map((g) => [g.driverId, Number(g._sum.netSalary || 0)])
+    )
+    const allTimeAdvanceMap = new Map(
+      allTimeAdvanceGroups.map((g) => [g.driverId, Number(g._sum.amount || 0)])
+    )
 
     return {
       drivers: drivers.map((d) => {
         const baseSalary = Number(d.baseSalary)
+        const allTimeSalary = allTimeSalaryMap.get(d.id) ?? 0
+        const allTimeAdvances = allTimeAdvanceMap.get(d.id) ?? 0
         return {
           ...d,
           baseSalary,
           monthlySalary: salaryMap.get(d.id) ?? baseSalary,
           advancePay: advanceMap.get(d.id) ?? 0,
+          totalCost: allTimeSalary + allTimeAdvances,
         }
       }),
       total,
@@ -206,6 +237,12 @@ export class DriverService {
       },
     })
 
+    await writeAuditLog({
+      entityType: 'DriverDocument',
+      entityId: document.id,
+      action: 'CREATE',
+      after: document,
+    })
     return {
       ...document,
       renewalCost: Number(document.renewalCost),
@@ -218,11 +255,19 @@ export class DriverService {
       data.renewalCost = new Decimal(data.renewalCost as number)
     }
 
+    const before = await prisma.driverDocument.findUnique({ where: { id } })
     const document = await prisma.driverDocument.update({
       where: { id },
       data,
     })
 
+    await writeAuditLog({
+      entityType: 'DriverDocument',
+      entityId: id,
+      action: 'UPDATE',
+      before,
+      after: document,
+    })
     return {
       ...document,
       renewalCost: Number(document.renewalCost),

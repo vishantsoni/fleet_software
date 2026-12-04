@@ -3,6 +3,7 @@
 import prisma from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { completeTrip } from './complete-trip'
+import { writeAuditLog } from '@/lib/audit-log'
 
 export async function updateTripStatus(
   id: string,
@@ -15,18 +16,17 @@ export async function updateTripStatus(
     CANCELLED: [],
   }
 
-  const trip = await prisma.trip.findUnique({
+  const before = await prisma.trip.findUnique({
     where: { id },
-    select: { status: true },
   })
 
-  if (!trip) {
+  if (!before) {
     throw new Error('Trip not found')
   }
 
-  const allowed = validTransitions[trip.status]
+  const allowed = validTransitions[before.status]
   if (!allowed.includes(status)) {
-    throw new Error(`Invalid status transition from ${trip.status} to ${status}`)
+    throw new Error(`Invalid status transition from ${before.status} to ${status}`)
   }
 
   const updated = await prisma.trip.update({
@@ -40,6 +40,7 @@ export async function updateTripStatus(
     },
   })
 
+  await writeAuditLog({ entityType: 'Trip', entityId: id, action: 'UPDATE', before, after: updated })
   revalidatePath('/trips')
   revalidatePath(`/trips/${id}`)
 

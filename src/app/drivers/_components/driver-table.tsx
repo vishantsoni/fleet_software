@@ -35,6 +35,7 @@ type Driver = {
   status: string
   monthlySalary: number
   advancePay: number
+  totalCost: number
 }
 
 interface DriverTableProps {
@@ -115,6 +116,20 @@ export function DriverTable({ data }: DriverTableProps) {
       cell: ({ row }) => (
         <span className="text-right block">
           {formatCurrency(row.getValue('advancePay'))}
+        </span>
+      ),
+    },
+    {
+      accessorKey: 'totalCost',
+      header: ({ column }) => (
+        <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}>
+          Total Cost
+          <ArrowUpDown className="ml-2 h-4 w-4" />
+        </Button>
+      ),
+      cell: ({ row }) => (
+        <span className="text-right block font-semibold">
+          {formatCurrency(row.getValue('totalCost'))}
         </span>
       ),
     },
@@ -263,6 +278,9 @@ export function DriverTable({ data }: DriverTableProps) {
                 </div>
                 <div>
                   <span className="text-muted-foreground">Advance Pay:</span> {formatCurrency(driver.advancePay)}
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Total Cost:</span> {formatCurrency(driver.totalCost)}
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-2 pt-2 border-t">

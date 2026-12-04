@@ -63,6 +63,7 @@ export function TyreForm({ tyre, onClose, onSuccess }: TyreFormProps) {
     purchaseCost: parseFloat(tyre?.purchaseCost) || 0,
     billUrl: tyre?.billUrl || null,
     fittedOdometer: parseInt(tyre?.fittedOdometer) || 0,
+    removalOdometer: tyre?.removalOdometer == null ? '' : String(tyre.removalOdometer),
   })
 
   const [billFile, setBillFile] = useState<File | null>(null)
@@ -72,6 +73,7 @@ export function TyreForm({ tyre, onClose, onSuccess }: TyreFormProps) {
     if (tyre) {
       setFormData({
         vehicleId: tyre.vehicleId || '',
+        driverId: tyre.driverId || '',
         axlePosition: tyre.axlePosition || '',
         brand: tyre.brand || '',
         size: tyre.size || '',
@@ -83,6 +85,7 @@ export function TyreForm({ tyre, onClose, onSuccess }: TyreFormProps) {
         purchaseCost: tyre.purchaseCost || 0,
         billUrl: tyre.billUrl || null,
         fittedOdometer: tyre.fittedOdometer || 0,
+        removalOdometer: tyre.removalOdometer == null ? '' : String(tyre.removalOdometer),
       })
     }
   }, [tyre])
@@ -128,6 +131,12 @@ export function TyreForm({ tyre, onClose, onSuccess }: TyreFormProps) {
     if (!formData.purchaseDate) newErrors.purchaseDate = 'Purchase date is required'
     if (formData.purchaseCost <= 0) newErrors.purchaseCost = 'Purchase cost must be greater than 0'
     if (formData.fittedOdometer < 0) newErrors.fittedOdometer = 'Fitted odometer must be 0 or greater'
+    if (formData.removalOdometer !== '') {
+      const removalOdometer = Number(formData.removalOdometer)
+      if (!Number.isInteger(removalOdometer) || removalOdometer <= formData.fittedOdometer) {
+        newErrors.removalOdometer = 'Removal KM must be a whole number greater than fitted KM'
+      }
+    }
 
     setErrors(newErrors)
     return Object.keys(newErrors).length === 0
@@ -161,6 +170,7 @@ export function TyreForm({ tyre, onClose, onSuccess }: TyreFormProps) {
         purchaseCost: Number(formData.purchaseCost),
         billUrl,
         fittedOdometer: Number(formData.fittedOdometer),
+        removalOdometer: formData.removalOdometer === '' ? null : Number(formData.removalOdometer),
       }
 
       const url = tyre ? `/api/tyres/${tyre.id}` : '/api/tyres'
@@ -359,6 +369,20 @@ export function TyreForm({ tyre, onClose, onSuccess }: TyreFormProps) {
                 disabled={loading}
               />
               {errors.fittedOdometer && <p className="text-sm text-destructive">{errors.fittedOdometer}</p>}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="removalOdometer">Removal KM (optional)</Label>
+              <Input
+                id="removalOdometer"
+                type="number"
+                min={formData.fittedOdometer + 1}
+                step="1"
+                value={formData.removalOdometer}
+                onChange={(e) => handleChange('removalOdometer', e.target.value)}
+                disabled={loading}
+              />
+              {errors.removalOdometer && <p className="text-sm text-destructive">{errors.removalOdometer}</p>}
             </div>
           </div>
 

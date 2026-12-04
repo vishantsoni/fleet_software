@@ -32,6 +32,8 @@ export interface CostBreakdown {
   batteries: number
   driverSalary: number
   staffSalary: number
+  driverAdvance: number
+  staffAdvance: number
 }
 
 export interface KPIs {
@@ -46,6 +48,8 @@ export interface KPIs {
   activeDriverCount: number
   driverSalaryCost: number
   staffSalaryCost: number
+  driverAdvanceCost: number
+  staffAdvanceCost: number
   breakdown: CostBreakdown
 }
 

@@ -22,6 +22,8 @@ export function KPICards({ data }: KPICardsProps) {
     activeDriverCount: 0,
     driverSalaryCost: 0,
     staffSalaryCost: 0,
+    driverAdvanceCost: 0,
+    staffAdvanceCost: 0,
     breakdown: {
       fuel: 0,
       maintenance: 0,
@@ -30,6 +32,8 @@ export function KPICards({ data }: KPICardsProps) {
       batteries: 0,
       driverSalary: 0,
       staffSalary: 0,
+      driverAdvance: 0,
+      staffAdvance: 0,
     },
   }
 
@@ -50,13 +54,13 @@ export function KPICards({ data }: KPICardsProps) {
     },
     {
       label: 'Driver Salary',
-      value: formatCurrency(kpis.driverSalaryCost),
+      value: formatCurrency(kpis.driverSalaryCost + kpis.driverAdvanceCost),
       icon: UserCog,
       color: 'rose',
     },
     {
       label: 'Staff Salary',
-      value: formatCurrency(kpis.staffSalaryCost),
+      value: formatCurrency(kpis.staffSalaryCost + kpis.staffAdvanceCost),
       icon: WalletCards,
       color: 'amber',
     },

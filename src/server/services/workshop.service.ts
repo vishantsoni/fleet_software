@@ -1,5 +1,6 @@
 import prisma from '@/lib/prisma'
 import { WorkshopSchema } from '@/types/workshop'
+import { writeAuditLog } from '@/lib/audit-log'
 
 export class WorkshopService {
   static async create(input: { name: string; address?: string | null; phone?: string | null; contactPerson?: string | null; email?: string | null }) {
@@ -9,6 +10,7 @@ export class WorkshopService {
       data: validated,
     })
 
+    await writeAuditLog({ entityType: 'Workshop', entityId: workshop.id, action: 'CREATE', after: workshop })
     return workshop
   }
 

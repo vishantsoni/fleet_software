@@ -1,8 +1,6 @@
 import { readFile } from 'fs/promises'
 import path from 'path'
-import { getServerSession } from 'next-auth'
 import { NextResponse } from 'next/server'
-import { authOptions } from '@/server/auth/options'
 
 export const runtime = 'nodejs'
 
@@ -19,11 +17,6 @@ interface DocumentFileRouteProps {
 }
 
 export async function GET(_request: Request, { params }: DocumentFileRouteProps) {
-  const session = await getServerSession(authOptions)
-  if (!session) {
-    return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
-  }
-
   const { filename } = await params
   if (!/^[a-f0-9-]{36}\.(pdf|jpg|png|webp)$/i.test(filename)) {
     return NextResponse.json({ error: 'Document not found.' }, { status: 404 })

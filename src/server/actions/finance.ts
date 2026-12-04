@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache'
 import prisma from '@/lib/prisma'
 import { BankAccountSchema, ExpenseSchema } from '@/server/utils/validators'
 import { requirePermission } from '@/lib/permissions'
+import { writeAuditLog } from '@/lib/audit-log'
 
 async function checkExpenseAuth(action: 'read' | 'create' | 'update' | 'delete') {
   const session = await getServerSession(authOptions)
@@ -34,7 +35,7 @@ export async function listBankAccountsAction(includeInactive = false) {
   if (!auth.success) throw new Error(auth.error)
 
   const accounts = await prisma.bankAccount.findMany({
-    where: includeInactive ? undefined : { isActive: true },
+    where: includeInactive ? { deletedAt: null } : { isActive: true, deletedAt: null },
     orderBy: [{ bankName: 'asc' }, { accountNumber: 'asc' }],
   })
 
@@ -52,6 +53,7 @@ export async function createBankAccountAction(input: unknown) {
 
   try {
     const account = await prisma.bankAccount.create({ data: validation.data })
+    await writeAuditLog({ entityType: 'BankAccount', entityId: account.id, action: 'CREATE', after: account })
     revalidatePath('/bank-accounts')
     revalidatePath('/trips')
     revalidatePath('/expenses')
@@ -70,7 +72,9 @@ export async function setBankAccountActiveAction(id: string, isActive: boolean) 
   if (!auth.success) return { success: false, error: auth.error }
 
   try {
-    await prisma.bankAccount.update({ where: { id }, data: { isActive } })
+    const before = await prisma.bankAccount.findUnique({ where: { id } })
+    const account = await prisma.bankAccount.update({ where: { id }, data: { isActive } })
+    await writeAuditLog({ entityType: 'BankAccount', entityId: id, action: 'UPDATE', before, after: account })
     revalidatePath('/bank-accounts')
     revalidatePath('/trips')
     revalidatePath('/expenses')
@@ -78,6 +82,29 @@ export async function setBankAccountActiveAction(id: string, isActive: boolean) 
   } catch (error) {
     console.error('Failed to update bank account status', error)
     return { success: false, error: 'Could not update the bank account.' }
+  }
+}
+
+export async function deleteBankAccountAction(id: string) {
+  const auth = await checkBankAccountAuth('delete')
+  if (!auth.success) return { success: false, error: auth.error }
+
+  try {
+    const before = await prisma.bankAccount.findFirst({ where: { id, deletedAt: null } })
+    const result = await prisma.bankAccount.updateMany({
+      where: { id, deletedAt: null },
+      data: { deletedAt: new Date(), isActive: false },
+    })
+    if (result.count === 0) return { success: false, error: 'Bank account not found.' }
+
+    await writeAuditLog({ entityType: 'BankAccount', entityId: id, action: 'DELETE', before })
+    revalidatePath('/bank-accounts')
+    revalidatePath('/trips')
+    revalidatePath('/expenses')
+    return { success: true }
+  } catch (error) {
+    console.error('Failed to delete bank account', error)
+    return { success: false, error: 'Could not delete the bank account.' }
   }
 }
 
@@ -113,7 +140,8 @@ export async function createExpenseAction(input: unknown) {
   }
 
   try {
-    await prisma.expense.create({ data: validation.data })
+    const expense = await prisma.expense.create({ data: validation.data })
+    await writeAuditLog({ entityType: 'Expense', entityId: expense.id, action: 'CREATE', after: expense })
     revalidatePath('/expenses')
     revalidatePath('/dashboard')
     return { success: true }
@@ -147,7 +175,9 @@ export async function updateExpenseAction(id: string, input: unknown) {
   }
 
   try {
-    await prisma.expense.update({ where: { id }, data: validation.data })
+    const before = await prisma.expense.findUnique({ where: { id } })
+    const expense = await prisma.expense.update({ where: { id }, data: validation.data })
+    await writeAuditLog({ entityType: 'Expense', entityId: id, action: 'UPDATE', before, after: expense })
     revalidatePath('/expenses')
     revalidatePath('/dashboard')
     return { success: true }
@@ -162,7 +192,9 @@ export async function deleteExpenseAction(id: string) {
   if (!auth.success) return { success: false, error: auth.error }
 
   try {
+    const before = await prisma.expense.findUnique({ where: { id } })
     await prisma.expense.delete({ where: { id } })
+    await writeAuditLog({ entityType: 'Expense', entityId: id, action: 'DELETE', before })
     revalidatePath('/expenses')
     revalidatePath('/dashboard')
     return { success: true }

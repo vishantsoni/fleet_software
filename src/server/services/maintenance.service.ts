@@ -1,6 +1,7 @@
 import prisma from '@/lib/prisma'
 import { Decimal } from '@prisma/client/runtime/library'
 import { calculateTotalCost } from '@/server/utils/calculations'
+import { writeAuditLog } from '@/lib/audit-log'
 import type {
   CreateMaintenanceJobInput,
   MaintenanceJobWithRelations,
@@ -67,6 +68,7 @@ export class MaintenanceService {
       },
     })
 
+    await writeAuditLog({ entityType: 'MaintenanceJob', entityId: job.id, action: 'CREATE', after: job })
     return this.transformJob(job)
   }
 
@@ -103,6 +105,7 @@ export class MaintenanceService {
       },
     })
 
+    await writeAuditLog({ entityType: 'MaintenanceJob', entityId: id, action: 'UPDATE', before: existing, after: job })
     return this.transformJob(job)
   }
 
@@ -111,6 +114,7 @@ export class MaintenanceService {
     if (!existing) throw new Error('Maintenance job not found')
 
     await prisma.maintenanceJob.delete({ where: { id } })
+    await writeAuditLog({ entityType: 'MaintenanceJob', entityId: id, action: 'DELETE', before: existing })
 
     return { success: true }
   }

@@ -243,22 +243,48 @@ export async function getKPIs() {
   const totalRevenue = trips.reduce((sum, trip) => sum + Number(trip.revenue), 0)
   const totalKm = trips.reduce((sum, trip) => sum + Number(trip.totalKm), 0)
 
-  const fuelCost = await prisma.fuelEntry.aggregate({
-    _sum: { totalAmount: true },
-  })
+  const [
+    fuelCost,
+    maintenanceCost,
+    tyreCost,
+    expenseCost,
+    batteryCost,
+    driverSalaryCost,
+    staffSalaryCost,
+    driverAdvanceCost,
+    staffAdvanceCost,
+  ] = await Promise.all([
+    prisma.fuelEntry.aggregate({ _sum: { totalAmount: true } }),
+    prisma.maintenanceJob.aggregate({ _sum: { totalCost: true } }),
+    prisma.tyre.aggregate({ _sum: { purchaseCost: true } }),
+    prisma.expense.aggregate({ _sum: { amount: true } }),
+    prisma.battery.aggregate({ _sum: { purchaseCost: true } }),
+    prisma.driverSalaryPayment.aggregate({ _sum: { netSalary: true } }),
+    prisma.staffSalaryPayment.aggregate({ _sum: { netSalary: true } }),
+    prisma.driverAdvance.aggregate({ _sum: { amount: true } }),
+    prisma.staffAdvance.aggregate({ _sum: { amount: true } }),
+  ])
 
-  const maintenanceCost = await prisma.maintenanceJob.aggregate({
-    _sum: { totalCost: true },
-  })
-
-  const tyreCost = await prisma.tyre.aggregate({
-    _sum: { purchaseCost: true },
-  })
+  const fuel = Number(fuelCost._sum.totalAmount || 0)
+  const maintenance = Number(maintenanceCost._sum.totalCost || 0)
+  const tyres = Number(tyreCost._sum.purchaseCost || 0)
+  const expenses = Number(expenseCost._sum.amount || 0)
+  const batteries = Number(batteryCost._sum.purchaseCost || 0)
+  const driverSalary = Number(driverSalaryCost._sum.netSalary || 0)
+  const staffSalary = Number(staffSalaryCost._sum.netSalary || 0)
+  const driverAdvance = Number(driverAdvanceCost._sum.amount || 0)
+  const staffAdvance = Number(staffAdvanceCost._sum.amount || 0)
 
   const totalCost =
-    Number(fuelCost._sum.totalAmount || 0) +
-    Number(maintenanceCost._sum.totalCost || 0) +
-    Number(tyreCost._sum.purchaseCost || 0)
+    fuel +
+    maintenance +
+    tyres +
+    expenses +
+    batteries +
+    driverSalary +
+    staffSalary +
+    driverAdvance +
+    staffAdvance
 
   const netProfit = totalRevenue - totalCost
   const fleetCpk = calculateCPK(totalCost, totalKm)

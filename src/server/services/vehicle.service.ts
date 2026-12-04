@@ -1,6 +1,7 @@
 import prisma from '@/lib/prisma'
 import { createVehicleSchema } from '@/types/vehicle'
 import { Decimal } from '@prisma/client/runtime/library'
+import { writeAuditLog } from '@/lib/audit-log'
 
 export class VehicleService {
   static async create(input: { vehicleNo: string }) {
@@ -13,6 +14,7 @@ export class VehicleService {
       },
     })
 
+    await writeAuditLog({ entityType: 'Vehicle', entityId: vehicle.id, action: 'CREATE', after: vehicle })
     return {
       ...vehicle,
       capacityTonnage: Number(vehicle.capacityTonnage),
@@ -21,6 +23,7 @@ export class VehicleService {
 
   static async update(id: string, input: { vehicleNo: string }) {
     const validated = createVehicleSchema.partial().parse({ ...input, id })
+    const before = await prisma.vehicle.findUnique({ where: { id } })
 
     const data: Record<string, unknown> = { ...validated }
     if (data.vehicleNo) {
@@ -32,6 +35,7 @@ export class VehicleService {
       data,
     })
 
+    await writeAuditLog({ entityType: 'Vehicle', entityId: id, action: 'DELETE', before, after: vehicle })
     return {
       ...vehicle,
       capacityTonnage: Number(vehicle.capacityTonnage),
@@ -50,10 +54,12 @@ export class VehicleService {
       throw new Error('Cannot delete vehicle with active trips')
     }
 
-    await prisma.vehicle.update({
+    const before = await prisma.vehicle.findUnique({ where: { id } })
+    const vehicle = await prisma.vehicle.update({
       where: { id },
       data: { status: 'INACTIVE' },
     })
+    await writeAuditLog({ entityType: 'Vehicle', entityId: id, action: 'UPDATE', before, after: vehicle })
   }
 
   static async findById(id: string) {
@@ -63,6 +69,11 @@ export class VehicleService {
         trips: {
           take: 10,
           orderBy: { tripDate: 'desc' },
+          include: {
+            driver: { select: { fullName: true } },
+            customer: { select: { name: true } },
+            bankAccount: { select: { bankName: true, accountNumber: true } },
+          },
         },
         fuelEntries: {
           take: 10,
@@ -78,6 +89,12 @@ export class VehicleService {
         tyres: {
           take: 10,
           orderBy: { purchaseDate: 'desc' },
+        },
+        batteries: {
+          orderBy: { purchaseDate: 'desc' },
+          include: {
+            driver: { select: { fullName: true } },
+          },
         },
         vehicleDocuments: {
           orderBy: { expiryDate: 'asc' },
@@ -95,6 +112,8 @@ export class VehicleService {
         totalKm: Number(trip.totalKm),
         freightAmount: Number(trip.freightAmount),
         revenue: Number(trip.revenue),
+        advance: Number(trip.advance),
+        commissionDeduct: Number(trip.commissionDeduct),
       })),
       fuelEntries: vehicle.fuelEntries.map((entry) => ({
         ...entry,
@@ -114,6 +133,10 @@ export class VehicleService {
         ...tyre,
         purchaseCost: Number(tyre.purchaseCost),
         costPerKm: tyre.costPerKm ? Number(tyre.costPerKm) : null,
+      })),
+      batteries: vehicle.batteries.map((battery) => ({
+        ...battery,
+        purchaseCost: Number(battery.purchaseCost),
       })),
       vehicleDocuments: vehicle.vehicleDocuments.map((document) => ({
         ...document,

@@ -6,6 +6,7 @@ import prisma from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { BatterySchema } from '@/server/utils/validators'
 import { requirePermission } from '@/lib/permissions'
+import { writeAuditLog } from '@/lib/audit-log'
 
 async function checkAuth(action: 'read' | 'create' | 'update' | 'delete') {
   const session = await getServerSession(authOptions)
@@ -27,6 +28,7 @@ export async function fitBattery(input: unknown) {
     data,
     include: { vehicle: true, driver: true },
   })
+  await writeAuditLog({ entityType: 'Battery', entityId: battery.id, action: 'CREATE', after: battery })
   revalidatePath('/batteries')
   revalidatePath('/dashboard')
   return battery
@@ -37,11 +39,13 @@ export async function updateBattery(id: string, input: unknown) {
   if (!auth.success) throw new Error(auth.error)
 
   const data = BatterySchema.parse(input)
+  const before = await prisma.battery.findUnique({ where: { id } })
   const battery = await prisma.battery.update({
     where: { id },
     data,
     include: { vehicle: true, driver: true },
   })
+  await writeAuditLog({ entityType: 'Battery', entityId: id, action: 'UPDATE', before, after: battery })
   revalidatePath('/batteries')
   revalidatePath('/dashboard')
   return battery
@@ -58,6 +62,7 @@ export async function removeBattery(id: string, removalOdometer: number) {
     data: { status: 'REMOVED', removalOdometer },
     include: { vehicle: true, driver: true },
   })
+  await writeAuditLog({ entityType: 'Battery', entityId: id, action: 'UPDATE', before: battery, after: updated })
   revalidatePath('/batteries')
   return updated
 }
@@ -66,11 +71,13 @@ export async function scrapBattery(id: string) {
   const auth = await checkAuth('update')
   if (!auth.success) throw new Error(auth.error)
 
+  const before = await prisma.battery.findUnique({ where: { id } })
   const battery = await prisma.battery.update({
     where: { id },
     data: { status: 'SCRAPPED' },
     include: { vehicle: true, driver: true },
   })
+  await writeAuditLog({ entityType: 'Battery', entityId: id, action: 'UPDATE', before, after: battery })
   revalidatePath('/batteries')
   return battery
 }
@@ -80,9 +87,12 @@ export async function deleteBattery(id: string) {
   if (!auth.success) throw new Error(auth.error)
 
   try {
+    const before = await prisma.battery.findUnique({ where: { id } })
+    if (!before) throw new Error('Battery not found')
     const battery = await prisma.battery.delete({
       where: { id },
     })
+    await writeAuditLog({ entityType: 'Battery', entityId: id, action: 'DELETE', before })
     revalidatePath('/batteries')
     revalidatePath('/dashboard')
     return battery

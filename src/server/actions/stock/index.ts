@@ -15,6 +15,7 @@ import {
   UpdatePartSchema,
 } from '@/server/utils/validators'
 import { requirePermission } from '@/lib/permissions'
+import { writeAuditLog } from '@/lib/audit-log'
 
 async function checkAuth(action: 'read' | 'create' | 'update' | 'delete') {
   const session = await getServerSession(authOptions)
@@ -68,6 +69,7 @@ export async function createWarehouse(input: z.infer<typeof CreateWarehouseSchem
 
   const validated = CreateWarehouseSchema.parse(input)
   const warehouse = await prisma.warehouse.create({ data: validated })
+  await writeAuditLog({ entityType: 'Warehouse', entityId: warehouse.id, action: 'CREATE', after: warehouse })
   revalidatePath('/stock/warehouses')
   return warehouse
 }
@@ -77,7 +79,9 @@ export async function updateWarehouse(id: string, input: z.infer<typeof UpdateWa
   if (!auth.success) throw new Error(auth.error)
 
   const validated = UpdateWarehouseSchema.parse(input)
+  const before = await prisma.warehouse.findUnique({ where: { id } })
   const warehouse = await prisma.warehouse.update({ where: { id }, data: validated })
+  await writeAuditLog({ entityType: 'Warehouse', entityId: id, action: 'UPDATE', before, after: warehouse })
   revalidatePath('/stock/warehouses')
   return warehouse
 }
@@ -91,7 +95,9 @@ export async function deleteWarehouse(id: string) {
     throw new Error('Cannot delete warehouse with existing stock items')
   }
 
+  const before = await prisma.warehouse.findUnique({ where: { id } })
   await prisma.warehouse.delete({ where: { id } })
+  await writeAuditLog({ entityType: 'Warehouse', entityId: id, action: 'DELETE', before })
   revalidatePath('/stock/warehouses')
   return { success: true }
 }
@@ -148,6 +154,7 @@ export async function createPart(input: z.infer<typeof CreatePartSchema>) {
 
   const validated = CreatePartSchema.parse(input)
   const part = await prisma.part.create({ data: validated })
+  await writeAuditLog({ entityType: 'Part', entityId: part.id, action: 'CREATE', after: part })
   revalidatePath('/stock/parts')
   return part
 }
@@ -157,7 +164,9 @@ export async function updatePart(id: string, input: z.infer<typeof UpdatePartSch
   if (!auth.success) throw new Error(auth.error)
 
   const validated = UpdatePartSchema.parse(input)
+  const before = await prisma.part.findUnique({ where: { id } })
   const part = await prisma.part.update({ where: { id }, data: validated })
+  await writeAuditLog({ entityType: 'Part', entityId: id, action: 'UPDATE', before, after: part })
   revalidatePath('/stock/parts')
   return part
 }
@@ -171,7 +180,9 @@ export async function deletePart(id: string) {
     throw new Error('Cannot delete part with existing stock items')
   }
 
+  const before = await prisma.part.findUnique({ where: { id } })
   await prisma.part.delete({ where: { id } })
+  await writeAuditLog({ entityType: 'Part', entityId: id, action: 'DELETE', before })
   revalidatePath('/stock/parts')
   return { success: true }
 }
@@ -299,6 +310,7 @@ export async function purchaseStock(input: z.infer<typeof PurchaseStockSchema>) 
     let stockItem = await tx.stockItem.findUnique({
       where: { partId_warehouseId: { partId: validated.partId, warehouseId: validated.warehouseId } },
     })
+    const stockItemBefore = stockItem
 
     if (!stockItem) {
       stockItem = await tx.stockItem.create({
@@ -337,9 +349,17 @@ export async function purchaseStock(input: z.infer<typeof PurchaseStockSchema>) 
       include: { part: true, warehouse: true },
     })
 
-    return { stockItem: updated, movement }
+    return { stockItem: updated, movement, stockItemBefore }
   })
 
+  await writeAuditLog({ entityType: 'StockMovement', entityId: result.movement.id, action: 'CREATE', after: result.movement })
+  await writeAuditLog({
+    entityType: 'StockItem',
+    entityId: result.stockItem.id,
+    action: result.stockItemBefore ? 'UPDATE' : 'CREATE',
+    before: result.stockItemBefore,
+    after: result.stockItem,
+  })
   revalidatePath('/stock')
   revalidatePath('/stock/movements')
   return result
@@ -351,6 +371,7 @@ export async function updatePurchaseStock(movementId: string, input: { partId: s
 
   const userId = auth.session!.user.id
   const { partId, warehouseId, quantity, unitCost, notes } = input
+  const movementBefore = await prisma.stockMovement.findUnique({ where: { id: movementId } })
 
   const result = await prisma.$transaction(async (tx) => {
     const movement = await tx.stockMovement.findUnique({
@@ -405,9 +426,11 @@ export async function updatePurchaseStock(movementId: string, input: { partId: s
       include: { part: true, warehouse: true },
     })
 
-    return { stockItem: updatedItem, movement: updatedMovement }
+    return { stockItem: updatedItem, movement: updatedMovement, stockItemBefore: stockItem }
   })
 
+  await writeAuditLog({ entityType: 'StockMovement', entityId: movementId, action: 'UPDATE', before: movementBefore, after: result.movement })
+  await writeAuditLog({ entityType: 'StockItem', entityId: result.stockItem.id, action: 'UPDATE', before: result.stockItemBefore, after: result.stockItem })
   revalidatePath('/stock')
   revalidatePath('/stock/movements')
   return result
@@ -419,6 +442,7 @@ export async function updateIssueStock(movementId: string, input: { partId: stri
 
   const userId = auth.session!.user.id
   const { partId, warehouseId, quantity, vehicleId, driverId, notes } = input
+  const movementBefore = await prisma.stockMovement.findUnique({ where: { id: movementId } })
 
   const result = await prisma.$transaction(async (tx) => {
     const movement = await tx.stockMovement.findUnique({
@@ -468,9 +492,11 @@ export async function updateIssueStock(movementId: string, input: { partId: stri
       include: { part: true, warehouse: true },
     })
 
-    return { stockItem: updatedItem, movement: updatedMovement }
+    return { stockItem: updatedItem, movement: updatedMovement, stockItemBefore: stockItem }
   })
 
+  await writeAuditLog({ entityType: 'StockMovement', entityId: movementId, action: 'UPDATE', before: movementBefore, after: result.movement })
+  await writeAuditLog({ entityType: 'StockItem', entityId: result.stockItem.id, action: 'UPDATE', before: result.stockItemBefore, after: result.stockItem })
   revalidatePath('/stock')
   revalidatePath('/stock/movements')
   return result
@@ -538,7 +564,7 @@ export async function updateTransferStock(movementId: string, input: { partId: s
       throw new Error(`Cannot reduce source below zero. Current on hand: ${sourceItem.quantityOnHand}`)
     }
 
-    await Promise.all([
+    const [updatedOutMovement, updatedInMovement, updatedSourceItem, updatedDestItem] = await Promise.all([
       tx.stockMovement.update({
         where: { id: movementId },
         data: { quantity: -newQty, notes: notes ?? null },
@@ -557,9 +583,46 @@ export async function updateTransferStock(movementId: string, input: { partId: s
       }),
     ])
 
-    return { success: true }
+    return {
+      movementBefore: movement,
+      inMovementBefore: inMovement,
+      movement: updatedOutMovement,
+      inMovement: updatedInMovement,
+      sourceItemBefore: sourceItem,
+      destItemBefore: destItem,
+      sourceItem: updatedSourceItem,
+      destItem: updatedDestItem,
+    }
   })
 
+  await writeAuditLog({
+    entityType: 'StockMovement',
+    entityId: result.movement.id,
+    action: 'UPDATE',
+    before: result.movementBefore,
+    after: result.movement,
+  })
+  await writeAuditLog({
+    entityType: 'StockMovement',
+    entityId: result.inMovement.id,
+    action: 'UPDATE',
+    before: result.inMovementBefore,
+    after: result.inMovement,
+  })
+  await writeAuditLog({
+    entityType: 'StockItem',
+    entityId: result.sourceItem.id,
+    action: 'UPDATE',
+    before: result.sourceItemBefore,
+    after: result.sourceItem,
+  })
+  await writeAuditLog({
+    entityType: 'StockItem',
+    entityId: result.destItem.id,
+    action: 'UPDATE',
+    before: result.destItemBefore,
+    after: result.destItem,
+  })
   revalidatePath('/stock')
   revalidatePath('/stock/movements')
   return result
@@ -612,9 +675,11 @@ export async function issueStock(input: z.infer<typeof IssueStockSchema>) {
       include: { part: true, warehouse: true },
     })
 
-    return { stockItem: updated, movement, reference }
+    return { stockItem: updated, movement, reference, stockItemBefore: stockItem }
   })
 
+  await writeAuditLog({ entityType: 'StockMovement', entityId: result.movement.id, action: 'CREATE', after: result.movement })
+  await writeAuditLog({ entityType: 'StockItem', entityId: result.stockItem.id, action: 'UPDATE', before: stockItem, after: result.stockItem })
   revalidatePath('/stock')
   revalidatePath('/stock/movements')
   return result
@@ -653,6 +718,7 @@ export async function transferStock(input: z.infer<typeof TransferStockSchema>) 
         partId_warehouseId: { partId: validated.partId, warehouseId: validated.toWarehouseId },
       },
     })
+    const destItemBefore = destItem
     if (!destItem) {
       destItem = await tx.stockItem.create({
         data: {
@@ -716,9 +782,27 @@ export async function transferStock(input: z.infer<typeof TransferStockSchema>) 
       }),
     ])
 
-    return { sourceMovement, destMovement, updatedSource, updatedDest, reference }
+    return {
+      sourceMovement,
+      destMovement,
+      updatedSource,
+      updatedDest,
+      sourceItemBefore: sourceItem,
+      destItemBefore,
+      reference,
+    }
   })
 
+  await writeAuditLog({ entityType: 'StockMovement', entityId: result.sourceMovement.id, action: 'CREATE', after: result.sourceMovement })
+  await writeAuditLog({ entityType: 'StockMovement', entityId: result.destMovement.id, action: 'CREATE', after: result.destMovement })
+  await writeAuditLog({ entityType: 'StockItem', entityId: result.updatedSource.id, action: 'UPDATE', before: result.sourceItemBefore, after: result.updatedSource })
+  await writeAuditLog({
+    entityType: 'StockItem',
+    entityId: result.updatedDest.id,
+    action: result.destItemBefore ? 'UPDATE' : 'CREATE',
+    before: result.destItemBefore,
+    after: result.updatedDest,
+  })
   revalidatePath('/stock')
   revalidatePath('/stock/movements')
   return result
@@ -784,7 +868,7 @@ export async function deleteStockMovement(movementId: string) {
         }),
       ])
 
-      return { success: true }
+      return { success: true, deletedMovements: [outMovement, inMovement] }
     }
 
     const stockItem = movement.stockItem ?? await tx.stockItem.findUnique({
@@ -815,10 +899,13 @@ export async function deleteStockMovement(movementId: string) {
       }),
     ])
 
-    return { success: true }
+    return { success: true, deletedMovements: [movement] }
   })
 
+  for (const movement of result.deletedMovements) {
+    await writeAuditLog({ entityType: 'StockMovement', entityId: movement.id, action: 'DELETE', before: movement })
+  }
   revalidatePath('/stock')
   revalidatePath('/stock/movements')
-  return result
+  return { success: result.success }
 }

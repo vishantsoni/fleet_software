@@ -7,6 +7,7 @@ import prisma from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { TripSchema, CreateTripSchema, UpdateTripSchema } from '@/server/utils/validators'
 import { requirePermission } from '@/lib/permissions'
+import { writeAuditLog } from '@/lib/audit-log'
 
 function calculatePackageRevenue(input: z.infer<typeof CreateTripSchema>) {
   if (input.tripType !== 'PACKAGE') return input.revenue ?? 0
@@ -55,6 +56,7 @@ export async function createTrip(input: z.infer<typeof CreateTripSchema>) {
       },
     })
 
+    await writeAuditLog({ entityType: 'Trip', entityId: trip.id, action: 'CREATE', after: trip })
     revalidatePath('/trips')
     revalidatePath('/dashboard')
 
@@ -73,6 +75,7 @@ export async function updateTrip(id: string, input: z.infer<typeof UpdateTripSch
 
   try {
     const validated = UpdateTripSchema.parse(input)
+    const before = await prisma.trip.findUnique({ where: { id } })
 
     const trip = await prisma.trip.update({
       where: { id },
@@ -85,6 +88,7 @@ export async function updateTrip(id: string, input: z.infer<typeof UpdateTripSch
       },
     })
 
+    await writeAuditLog({ entityType: 'Trip', entityId: id, action: 'UPDATE', before, after: trip })
     revalidatePath('/trips')
     revalidatePath(`/trips/${id}`)
 
@@ -137,6 +141,7 @@ export async function updateTripStatus(
       },
     })
 
+    await writeAuditLog({ entityType: 'Trip', entityId: id, action: 'UPDATE', before: trip, after: updated })
     revalidatePath('/trips')
     revalidatePath(`/trips/${id}`)
 

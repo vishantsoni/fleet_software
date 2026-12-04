@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import prisma from '@/lib/prisma'
+import { writeAuditLog } from '@/lib/audit-log'
 
 export async function completeTrip(id: string, endOdometer?: number, endDateTime?: Date) {
   const trip = await prisma.trip.findUnique({
@@ -65,6 +66,7 @@ export async function completeTrip(id: string, endOdometer?: number, endDateTime
     },
   })
 
+  await writeAuditLog({ entityType: 'Trip', entityId: id, action: 'UPDATE', before: trip, after: updated })
   revalidatePath('/trips')
   revalidatePath(`/trips/${id}`)
 

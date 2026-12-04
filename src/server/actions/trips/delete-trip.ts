@@ -5,6 +5,7 @@ import { authOptions } from '@/server/auth/options'
 import prisma from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { requirePermission } from '@/lib/permissions'
+import { writeAuditLog } from '@/lib/audit-log'
 
 export async function deleteTrip(id: string) {
   const session = await getServerSession(authOptions)
@@ -17,16 +18,14 @@ export async function deleteTrip(id: string) {
   }
 
   try {
-    const trip = await prisma.trip.findUnique({
-      where: { id },
-      select: { id: true },
-    })
+    const trip = await prisma.trip.findUnique({ where: { id } })
 
     if (!trip) {
       return { success: false, error: 'Trip not found' }
     }
 
     await prisma.trip.delete({ where: { id } })
+    await writeAuditLog({ entityType: 'Trip', entityId: id, action: 'DELETE', before: trip })
 
     revalidatePath('/trips')
     revalidatePath('/dashboard')

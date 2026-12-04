@@ -13,6 +13,7 @@ import {
   Truck,
   Users,
   WalletCards,
+  ArrowUpRight,
 } from 'lucide-react'
 
 interface CostBreakdownCardProps {
@@ -29,6 +30,8 @@ export function CostBreakdownCard({ breakdown, totalCost }: CostBreakdownCardPro
     { label: 'Batteries', value: breakdown?.batteries ?? 0, icon: Battery, color: 'text-emerald-600 dark:text-emerald-400' },
     { label: 'Driver Salary', value: breakdown?.driverSalary ?? 0, icon: Banknote, color: 'text-rose-600 dark:text-rose-400' },
     { label: 'Staff Salary', value: breakdown?.staffSalary ?? 0, icon: WalletCards, color: 'text-amber-600 dark:text-amber-400' },
+    { label: 'Driver Advance', value: breakdown?.driverAdvance ?? 0, icon: ArrowUpRight, color: 'text-purple-600 dark:text-purple-400' },
+    { label: 'Staff Advance', value: breakdown?.staffAdvance ?? 0, icon: ArrowUpRight, color: 'text-indigo-600 dark:text-indigo-400' },
   ]
 
   const total = totalCost ?? items.reduce((sum, i) => sum + i.value, 0)
