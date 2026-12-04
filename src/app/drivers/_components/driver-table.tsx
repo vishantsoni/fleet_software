@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { getDriverAction, deleteDriverAction } from '@/server/actions/drivers'
+import { setDriverStatusAction } from '@/server/actions/drivers'
 import { Button } from '@/components/ui/button'
 import {
   Table,
@@ -22,9 +22,10 @@ import {
   getSortedRowModel,
   SortingState,
 } from '@tanstack/react-table'
-import { ArrowUpDown, Pencil, Trash2, FileText, Banknote } from 'lucide-react'
+import { ArrowUpDown, Pencil, FileText, Banknote, Power } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { formatCurrency } from '@/server/utils/formatters'
+import { useToast } from '@/components/ui/toast'
 
 type Driver = {
   id: string
@@ -44,8 +45,31 @@ interface DriverTableProps {
 
 export function DriverTable({ data }: DriverTableProps) {
   const router = useRouter()
+  const { toast } = useToast()
   const [sorting, setSorting] = useState<SortingState>([])
-  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null)
+
+  const toggleDriverStatus = async (driver: Driver) => {
+    const nextStatus = driver.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'
+    setUpdatingStatusId(driver.id)
+    try {
+      const result = await setDriverStatusAction(driver.id, nextStatus)
+      if (!result.success) {
+        toast({ title: 'Could not update driver', description: result.error, variant: 'destructive' })
+        return
+      }
+      toast({ title: `${driver.fullName} ${nextStatus === 'ACTIVE' ? 'activated' : 'deactivated'}` })
+      router.refresh()
+    } catch (error) {
+      toast({
+        title: 'Could not update driver',
+        description: error instanceof Error ? error.message : 'Unexpected error while updating driver status.',
+        variant: 'destructive',
+      })
+    } finally {
+      setUpdatingStatusId(null)
+    }
+  }
 
   const columns: ColumnDef<Driver>[] = [
     {
@@ -169,17 +193,12 @@ export function DriverTable({ data }: DriverTableProps) {
             <Button
               variant="ghost"
               size="icon"
-              onClick={async () => {
-                if (confirm('Are you sure you want to deactivate this driver?')) {
-                  setDeletingId(driver.id)
-                  await deleteDriverAction(driver.id)
-                  setDeletingId(null)
-                  router.refresh()
-                }
-              }}
-              disabled={deletingId === driver.id}
+              onClick={() => void toggleDriverStatus(driver)}
+              disabled={updatingStatusId === driver.id}
+              aria-label={`${driver.status === 'ACTIVE' ? 'Deactivate' : 'Activate'} ${driver.fullName}`}
+              title={driver.status === 'ACTIVE' ? 'Deactivate driver' : 'Activate driver'}
             >
-              <Trash2 className="h-4 w-4 text-red-600" />
+              <Power className={`h-4 w-4 ${driver.status === 'ACTIVE' ? 'text-amber-600' : 'text-green-600'}`} />
             </Button>
           </div>
         )
@@ -314,19 +333,12 @@ export function DriverTable({ data }: DriverTableProps) {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={async () => {
-                    if (confirm('Are you sure you want to deactivate this driver?')) {
-                      setDeletingId(driver.id)
-                      await deleteDriverAction(driver.id)
-                      setDeletingId(null)
-                      router.refresh()
-                    }
-                  }}
-                  disabled={deletingId === driver.id}
-                  className="w-full text-red-600 hover:text-red-600"
+                  onClick={() => void toggleDriverStatus(driver)}
+                  disabled={updatingStatusId === driver.id}
+                  className="w-full"
                 >
-                  <Trash2 className="h-4 w-4 mr-2" />
-                  Delete
+                  <Power className="h-4 w-4 mr-2" />
+                  {driver.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
                 </Button>
               </div>
             </div>

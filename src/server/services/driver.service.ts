@@ -1,5 +1,5 @@
 import prisma from '@/lib/prisma'
-import { CreateDriverSchema, type CreateDriverInput } from '@/types/driver'
+import { CreateDriverSchema, type CreateDriverInput, type DriverStatus } from '@/types/driver'
 import { Decimal } from '@prisma/client/runtime/library'
 import type { DocumentType as PrismaDocumentType } from '@prisma/client'
 import { writeAuditLog } from '@/lib/audit-log'
@@ -53,23 +53,38 @@ export class DriverService {
   }
 
   static async delete(id: string) {
-    const activeTrips = await prisma.trip.count({
-      where: {
-        driverId: id,
-        status: { in: ['SCHEDULED', 'IN_PROGRESS'] },
-      },
-    })
+    return this.setStatus(id, 'INACTIVE')
+  }
 
-    if (activeTrips > 0) {
-      throw new Error('Cannot delete driver with active trips')
+  static async setStatus(id: string, status: DriverStatus) {
+    const before = await prisma.driver.findFirst({ where: { id, deletedAt: null } })
+    if (!before) {
+      throw new Error('Driver not found')
     }
 
-    const before = await prisma.driver.findUnique({ where: { id } })
+    if (before.status === status) {
+      return before
+    }
+
+    if (status === 'INACTIVE') {
+      const activeTrips = await prisma.trip.count({
+        where: {
+          driverId: id,
+          status: { in: ['SCHEDULED', 'IN_PROGRESS'] },
+        },
+      })
+
+      if (activeTrips > 0) {
+        throw new Error('Cannot deactivate driver with active trips')
+      }
+    }
+
     const driver = await prisma.driver.update({
       where: { id },
-      data: { status: 'INACTIVE' },
+      data: { status },
     })
     await writeAuditLog({ entityType: 'Driver', entityId: id, action: 'UPDATE', before, after: driver })
+    return driver
   }
 
   static async findById(id: string) {

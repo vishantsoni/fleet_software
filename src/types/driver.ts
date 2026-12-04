@@ -10,6 +10,9 @@ export const CreateDriverSchema = z.object({
   aadharNumber: z.string().max(20).optional().nullable(),
 })
 
+export const DriverStatusSchema = z.enum(['ACTIVE', 'INACTIVE'])
+export type DriverStatus = z.infer<typeof DriverStatusSchema>
+
 export type CreateDriverInput = z.infer<typeof CreateDriverSchema>
 
 export const UpdateDriverSchema = CreateDriverSchema.partial().extend({

@@ -1,6 +1,7 @@
 export * from './create-driver'
 export * from './update-driver'
 export * from './delete-driver'
+export * from './set-driver-status'
 export * from './list-drivers'
 export * from './get-driver'
 export * from './create-driver-document'
