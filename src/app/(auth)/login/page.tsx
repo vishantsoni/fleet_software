@@ -27,9 +27,13 @@ export default function LoginPage() {
       })
 
       if (result?.error) {
-        setError('Invalid credentials')
+        setError(
+          result.error === 'CredentialsSignin'
+            ? 'Invalid credentials'
+            : 'Unable to sign in right now. Please try again later.'
+        )
       } else {
-        router.push('/')
+        router.push('/dashboard')
         router.refresh()
       }
     } catch {
