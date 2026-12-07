@@ -6,7 +6,7 @@ import { Tyre } from '@/types/tyre'
 import { Button } from '@/components/ui/button'
 import { formatCurrency, formatDate } from '@/server/utils/formatters'
 import { Badge } from '@/components/ui/badge'
-import { ChevronLeft, ChevronRight, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Trash2, Edit } from 'lucide-react'
 import { TyreForm } from './tyre-form'
 
 interface TyreTableProps {
@@ -70,13 +70,14 @@ export function TyreTable({ tyres, page = 1, total = 0, pageSize = 10 }: TyreTab
       {/* Desktop Table View */}
       <div className="hidden md:block rounded-md border overflow-x-auto">
         <table className="w-full text-sm">
-          <thead>
+           <thead>
             <tr className="border-b bg-muted/50">
               <th className="p-3 text-left font-medium">Vehicle</th>
               <th className="p-3 text-left font-medium">Driver</th>
               <th className="p-3 text-left font-medium">Axle</th>
               <th className="p-3 text-left font-medium">Brand</th>
               <th className="p-3 text-left font-medium">Size</th>
+              <th className="p-3 text-left font-medium">Tyre No</th>
               <th className="p-3 text-left font-medium">Vendor</th>
               <th className="p-3 text-left font-medium">Bank</th>
               <th className="p-3 text-left font-medium">Purchase Date</th>
@@ -91,7 +92,7 @@ export function TyreTable({ tyres, page = 1, total = 0, pageSize = 10 }: TyreTab
           <tbody>
             {tyres.length === 0 ? (
               <tr>
-                <td colSpan={14} className="p-6 text-center text-muted-foreground">
+                <td colSpan={15} className="p-6 text-center text-muted-foreground">
                   No tyres found
                 </td>
               </tr>
@@ -100,10 +101,11 @@ export function TyreTable({ tyres, page = 1, total = 0, pageSize = 10 }: TyreTab
                 <tr key={tyre.id} className="border-b hover:bg-muted/30">
                    <td className="p-3">{tyre.vehicle?.vehicleNo || tyre.vehicleId} - {tyre.vehicle?.makeModel || ''}</td>
                    <td className="p-3">{tyre.driver?.fullName || '—'}</td>
-                  <td className="p-3">{tyre.axlePosition}</td>
-                  <td className="p-3">{tyre.brand}</td>
-                  <td className="p-3">{tyre.size}</td>
-                  <td className="p-3">{tyre.vendorName || '—'}</td>
+                   <td className="p-3">{tyre.axlePosition}</td>
+                   <td className="p-3">{tyre.brand}</td>
+                   <td className="p-3">{tyre.size}</td>
+                   <td className="p-3">{tyre.tyreNumber || '—'}</td>
+                   <td className="p-3">{tyre.vendorName || '—'}</td>
                   <td className="p-3">
                     {tyre.bankAccount
                       ? `${tyre.bankAccount.bankName} - ${tyre.bankAccount.accountNumber}`
@@ -117,29 +119,29 @@ export function TyreTable({ tyres, page = 1, total = 0, pageSize = 10 }: TyreTab
                   <td className="p-3 text-center">{tyre.fittedOdometer.toLocaleString()}</td>
                   <td className="p-3 text-center">{tyre.removalOdometer?.toLocaleString() || '—'}</td>
                   <td className="p-3 text-center">{getStatusBadge(tyre.status)}</td>
-                  <td className="p-3">
-                    <div className="flex items-center justify-center gap-2">
-                      {tyre.status === 'FITTED' && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setEditingTyre(tyre)}
-                        >
-                          Edit
-                        </Button>
-                      )}
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-red-600 hover:text-red-600"
-                        onClick={() => void handleDelete(tyre.id)}
-                        disabled={deletingId === tyre.id}
-                      >
-                        <Trash2 className="h-4 w-4 mr-1" />
-                        Delete
-                      </Button>
-                    </div>
-                  </td>
+                   <td className="p-3">
+                     <div className="flex items-center justify-center gap-2">
+                       {tyre.status === 'FITTED' && (
+                         <Button
+                           variant="ghost"
+                           size="sm"
+                           onClick={() => setEditingTyre(tyre)}
+                           className="p-2"
+                         >
+                           <Edit className="h-4 w-4" />
+                         </Button>
+                       )}
+                       <Button
+                         variant="ghost"
+                         size="sm"
+                         className="text-red-600 hover:text-red-600 p-2"
+                         onClick={() => void handleDelete(tyre.id)}
+                         disabled={deletingId === tyre.id}
+                       >
+                         <Trash2 className="h-4 w-4" />
+                       </Button>
+                     </div>
+                   </td>
                 </tr>
               ))
             )}
@@ -169,6 +171,9 @@ export function TyreTable({ tyres, page = 1, total = 0, pageSize = 10 }: TyreTab
                 </div>
                 <div>
                   <span className="text-muted-foreground">Size:</span> {tyre.size}
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Tyre No:</span> {tyre.tyreNumber || '—'}
                 </div>
                 <div>
                   <span className="text-muted-foreground">Axle:</span> {tyre.axlePosition}
@@ -207,9 +212,9 @@ export function TyreTable({ tyres, page = 1, total = 0, pageSize = 10 }: TyreTab
                     variant="outline"
                     size="sm"
                     onClick={() => setEditingTyre(tyre)}
-                    className="flex-1"
+                    className="flex-1 p-2"
                   >
-                    Edit
+                    <Edit className="h-4 w-4 mx-auto" />
                   </Button>
                 </div>
               )}
@@ -217,12 +222,11 @@ export function TyreTable({ tyres, page = 1, total = 0, pageSize = 10 }: TyreTab
                 <Button
                   variant="outline"
                   size="sm"
-                  className="flex-1 text-red-600 hover:text-red-600"
+                  className="flex-1 text-red-600 hover:text-red-600 p-2"
                   onClick={() => void handleDelete(tyre.id)}
                   disabled={deletingId === tyre.id}
                 >
-                  <Trash2 className="h-4 w-4 mr-2" />
-                  Delete
+                  <Trash2 className="h-4 w-4 mx-auto" />
                 </Button>
               </div>
             </div>

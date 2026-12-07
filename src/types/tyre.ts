@@ -4,6 +4,7 @@ export interface Tyre {
   axlePosition: string
   brand: string
   size: string
+  tyreNumber?: string | null
   vendorName?: string | null
   bankAccountId?: string | null
   purchaseDate: Date
@@ -32,6 +33,7 @@ export interface CreateTyreInput {
   axlePosition: string
   brand: string
   size: string
+  tyreNumber?: string | null
   vendorName?: string | null
   bankAccountId?: string | null
   purchaseDate: Date

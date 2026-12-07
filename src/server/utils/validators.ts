@@ -133,6 +133,7 @@ export const MaintenanceJobSchema = z.object({
   odometerAtService: z.number().int().nonnegative(),
   jobType: z.enum(['PREVENTATIVE', 'BREAKDOWN']),
   workshopId: z.string().optional().nullable(),
+  bankAccountId: z.string().optional().nullable(),
   partsCost: z.number().nonnegative().default(0),
   labourCost: z.number().nonnegative().default(0),
   totalCost: z.number().nonnegative().optional(),
@@ -149,6 +150,7 @@ export const TyreSchema = z.object({
   axlePosition: z.string().min(1).max(50),
   brand: z.string().min(1).max(100),
   size: z.string().min(1).max(50),
+  tyreNumber: z.string().max(50).optional().nullable(),
   vendorName: z.string().trim().max(150).optional().nullable(),
   bankAccountId: z.string().optional().nullable(),
   purchaseDate: z.coerce

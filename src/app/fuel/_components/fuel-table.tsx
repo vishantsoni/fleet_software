@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, usePathname, useSearchParams } from 'next/navigation'
 import { deleteFuelEntryAction } from '@/server/actions/fuel'
 import { formatCurrency, formatNumber, formatDate } from '@/server/utils/formatters'
 import { Button } from '@/components/ui/button'
@@ -18,12 +18,11 @@ import {
   ColumnDef,
   flexRender,
   getCoreRowModel,
-  getPaginationRowModel,
   useReactTable,
   getSortedRowModel,
   SortingState,
 } from '@tanstack/react-table'
-import { ArrowUpDown, Trash2, Edit3 } from 'lucide-react'
+import { ArrowUpDown, Trash2, Edit3, ChevronLeft, ChevronRight } from 'lucide-react'
 
 type FuelEntry = {
   id: string
@@ -42,12 +41,28 @@ type FuelEntry = {
 
 interface FuelTableProps {
   data: FuelEntry[]
+  page: number
+  total: number
 }
 
-export function FuelTable({ data }: FuelTableProps) {
+export function FuelTable({ data, page, total }: FuelTableProps) {
   const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
   const [sorting, setSorting] = useState<SortingState>([])
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const totalPages = Math.max(1, Math.ceil(total / 10))
+
+  const goToPage = (nextPage: number) => {
+    const params = new URLSearchParams(searchParams.toString())
+    if (nextPage === 1) {
+      params.delete('page')
+    } else {
+      params.set('page', String(nextPage))
+    }
+    const query = params.toString()
+    router.push(query ? `${pathname}?${query}` : pathname)
+  }
 
   const columns: ColumnDef<FuelEntry>[] = [
     {
@@ -230,11 +245,9 @@ export function FuelTable({ data }: FuelTableProps) {
     data,
     columns,
     getCoreRowModel: getCoreRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
     getSortedRowModel: getSortedRowModel(),
     onSortingChange: setSorting,
     state: { sorting },
-    initialState: { pagination: { pageSize: 10 } },
   })
 
   return (
@@ -361,23 +374,33 @@ export function FuelTable({ data }: FuelTableProps) {
         )}
       </div>
 
-      <div className="flex items-center justify-end space-x-2">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => table.previousPage()}
-          disabled={!table.getCanPreviousPage()}
-        >
-          Previous
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => table.nextPage()}
-          disabled={!table.getCanNextPage()}
-        >
-          Next
-        </Button>
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-muted-foreground">
+          {total === 0 ? 'No fuel entries' : `Showing ${(page - 1) * 10 + 1}-${Math.min(page * 10, total)} of ${total} fuel entries`}
+        </p>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => goToPage(page - 1)}
+            disabled={page <= 1}
+          >
+            <ChevronLeft className="mr-1 h-4 w-4" />
+            Previous
+          </Button>
+          <span className="text-sm text-muted-foreground">
+            Page {page} of {totalPages}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => goToPage(page + 1)}
+            disabled={page >= totalPages}
+          >
+            Next
+            <ChevronRight className="ml-1 h-4 w-4" />
+          </Button>
+        </div>
       </div>
     </div>
   )

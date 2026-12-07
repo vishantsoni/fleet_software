@@ -55,6 +55,7 @@ export function TyreForm({ tyre, onClose, onSuccess }: TyreFormProps) {
     axlePosition: tyre?.axlePosition || '',
     brand: tyre?.brand || '',
     size: tyre?.size || '',
+    tyreNumber: tyre?.tyreNumber || '',
     vendorName: tyre?.vendorName || '',
     bankAccountId: tyre?.bankAccountId || '',
     purchaseDate: tyre?.purchaseDate
@@ -77,6 +78,7 @@ export function TyreForm({ tyre, onClose, onSuccess }: TyreFormProps) {
         axlePosition: tyre.axlePosition || '',
         brand: tyre.brand || '',
         size: tyre.size || '',
+        tyreNumber: tyre.tyreNumber || '',
         vendorName: tyre.vendorName || '',
         bankAccountId: tyre.bankAccountId || '',
         purchaseDate: tyre.purchaseDate
@@ -164,6 +166,7 @@ export function TyreForm({ tyre, onClose, onSuccess }: TyreFormProps) {
         axlePosition: formData.axlePosition,
         brand: formData.brand,
         size: formData.size,
+        tyreNumber: formData.tyreNumber || null,
         vendorName: formData.vendorName || null,
         bankAccountId: formData.bankAccountId || null,
         purchaseDate: new Date(formData.purchaseDate).toISOString(),
@@ -274,33 +277,47 @@ export function TyreForm({ tyre, onClose, onSuccess }: TyreFormProps) {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="brand">Brand *</Label>
-              <Input
-                id="brand"
-                value={formData.brand}
-                onChange={(e) => handleChange('brand', e.target.value)}
-                disabled={loading}
-              />
-              {errors.brand && <p className="text-sm text-destructive">{errors.brand}</p>}
+           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+             <div className="space-y-2">
+               <Label htmlFor="brand">Brand *</Label>
+               <Input
+                 id="brand"
+                 value={formData.brand}
+                 onChange={(e) => handleChange('brand', e.target.value)}
+                 disabled={loading}
+               />
+               {errors.brand && <p className="text-sm text-destructive">{errors.brand}</p>}
+             </div>
+
+             <div className="space-y-2">
+               <Label htmlFor="size">Size *</Label>
+               <Input
+                 id="size"
+                 value={formData.size}
+                 onChange={(e) => handleChange('size', e.target.value)}
+                 disabled={loading}
+               />
+               {errors.size && <p className="text-sm text-destructive">{errors.size}</p>}
+             </div>
+           </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="tyreNumber">Tyre Number</Label>
+                <Input
+                  id="tyreNumber"
+                  value={formData.tyreNumber}
+                  onChange={(e) => handleChange('tyreNumber', e.target.value)}
+                  placeholder="e.g. TN-001"
+                  disabled={loading}
+                />
+                {errors.tyreNumber && <p className="text-sm text-destructive">{errors.tyreNumber}</p>}
+              </div>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="size">Size *</Label>
-              <Input
-                id="size"
-                value={formData.size}
-                onChange={(e) => handleChange('size', e.target.value)}
-                disabled={loading}
-              />
-              {errors.size && <p className="text-sm text-destructive">{errors.size}</p>}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="vendorName">Vendor Name</Label>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="vendorName">Vendor Name</Label>
               <Input
                 id="vendorName"
                 value={formData.vendorName}

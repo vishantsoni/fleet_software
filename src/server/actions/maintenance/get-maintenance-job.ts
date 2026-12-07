@@ -9,6 +9,7 @@ export async function getMaintenanceJob(id: string) {
       vehicle: true,
       workshop: true,
       driver: true,
+      bankAccount: true,
     },
   })
 

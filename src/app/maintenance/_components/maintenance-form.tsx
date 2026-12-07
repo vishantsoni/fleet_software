@@ -38,10 +38,17 @@ interface WorkshopOption {
   name: string
 }
 
+interface BankAccountOption {
+  id: string
+  bankName: string
+  accountNumber: string
+}
+
 interface MaintenanceFormProps {
   vehicles: VehicleOption[]
   workshops: WorkshopOption[]
   drivers: DriverOption[]
+  bankAccounts: BankAccountOption[]
   job?: {
     id: string
     jobDate: string | Date
@@ -50,6 +57,7 @@ interface MaintenanceFormProps {
     odometerAtService: number
     jobType: 'PREVENTATIVE' | 'BREAKDOWN'
     workshopId?: string | null
+    bankAccountId?: string | null
     partsCost: number
     labourCost: number
     description?: string | null
@@ -65,6 +73,7 @@ interface MaintenanceFormState {
   odometerAtService: number
   jobType: 'PREVENTATIVE' | 'BREAKDOWN'
   workshopId: string
+  bankAccountId: string
   partsCost: number
   labourCost: number
   description: string
@@ -78,13 +87,14 @@ const initialFormState: MaintenanceFormState = {
   odometerAtService: 0,
   jobType: 'PREVENTATIVE',
   workshopId: '',
+  bankAccountId: '',
   partsCost: 0,
   labourCost: 0,
   description: '',
   invoiceUrl: null,
 }
 
-export function MaintenanceForm({ vehicles, workshops, drivers, job, onSuccess }: MaintenanceFormProps) {
+export function MaintenanceForm({ vehicles, workshops, drivers, bankAccounts, job, onSuccess }: MaintenanceFormProps) {
   const router = useRouter()
   const { toast } = useToast()
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -99,6 +109,7 @@ export function MaintenanceForm({ vehicles, workshops, drivers, job, onSuccess }
           odometerAtService: job.odometerAtService,
           jobType: job.jobType,
           workshopId: job.workshopId || '',
+          bankAccountId: job.bankAccountId || '',
           partsCost: job.partsCost,
           labourCost: job.labourCost,
           description: job.description || '',
@@ -134,6 +145,7 @@ export function MaintenanceForm({ vehicles, workshops, drivers, job, onSuccess }
       odometerAtService: formData.odometerAtService,
       jobType: formData.jobType,
       workshopId: formData.workshopId || null,
+      bankAccountId: formData.bankAccountId || null,
       partsCost: formData.partsCost,
       labourCost: formData.labourCost,
       description: formData.description || null,
@@ -301,6 +313,27 @@ export function MaintenanceForm({ vehicles, workshops, drivers, job, onSuccess }
             </SelectContent>
           </Select>
           {errors.workshopId && <p className="text-sm text-red-600">{errors.workshopId}</p>}
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="bankAccountId">Bank Account (optional)</Label>
+          <Select
+            value={formData.bankAccountId}
+            onValueChange={(value) => setFormData({ ...formData, bankAccountId: value })}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Select bank account" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="">Not selected</SelectItem>
+              {bankAccounts.map((account) => (
+                <SelectItem key={account.id} value={account.id}>
+                  {account.bankName} - {account.accountNumber}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {errors.bankAccountId && <p className="text-sm text-red-600">{errors.bankAccountId}</p>}
         </div>
 
         <div className="space-y-2">

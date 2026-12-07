@@ -1,5 +1,5 @@
 import { MaintenanceForm } from '../../_components/maintenance-form'
-import { listVehiclesAction, listDriversAction } from '@/server/actions'
+import { listVehiclesAction, listDriversAction, listBankAccountsAction } from '@/server/actions'
 import { getMaintenanceJobAction } from '@/server/actions/maintenance'
 import prisma from '@/lib/prisma'
 
@@ -10,7 +10,7 @@ interface EditMaintenanceJobPageProps {
 export default async function EditMaintenanceJobPage({ params }: EditMaintenanceJobPageProps) {
   const { id } = await params
 
-  const [vehiclesResult, workshops, jobResult, driversResult] = await Promise.all([
+  const [vehiclesResult, workshops, jobResult, driversResult, bankAccounts] = await Promise.all([
     listVehiclesAction(1, 1000, '', '', 'ACTIVE'),
     prisma.workshop.findMany({
       orderBy: { name: 'asc' },
@@ -18,6 +18,7 @@ export default async function EditMaintenanceJobPage({ params }: EditMaintenance
     }),
     getMaintenanceJobAction(id),
     listDriversAction(1, 1000, '', 'ACTIVE'),
+    listBankAccountsAction(),
   ])
 
   if (!jobResult.success || !jobResult.data) {
@@ -63,6 +64,7 @@ export default async function EditMaintenanceJobPage({ params }: EditMaintenance
             odometerAtService: job.odometerAtService,
             jobType: job.jobType,
             workshopId: job.workshopId,
+            bankAccountId: job.bankAccountId,
             partsCost: Number(job.partsCost),
             labourCost: Number(job.labourCost),
             description: job.description,
@@ -82,6 +84,13 @@ export default async function EditMaintenanceJobPage({ params }: EditMaintenance
                 id: driver.id,
                 fullName: driver.fullName,
                 licenseNumber: driver.licenseNumber,
+              }))
+            : []}
+          bankAccounts={Array.isArray(bankAccounts)
+            ? bankAccounts.map((account) => ({
+                id: account.id,
+                bankName: account.bankName,
+                accountNumber: account.accountNumber,
               }))
             : []}
         />

@@ -21,23 +21,40 @@ interface FuelPageProps {
 
 async function FuelList({ searchParams }: FuelPageProps) {
   const params = await searchParams
-  const page = params.page ? parseInt(params.page) : 1
+  const requestedPage = Number(params.page)
+  const page = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1
   const vehicleId = params.vehicleId || ''
   const fuelType = params.fuelType || ''
   const dateFrom = params.dateFrom || ''
   const dateTo = params.dateTo || ''
 
-  const [result, vehiclesResult] = await Promise.all([
-    listFuelEntriesAction(page, 10, { vehicleId, fuelType: fuelType as 'DIESEL' | 'PETROL' | 'CNG' | 'ELECTRIC', dateFrom, dateTo }),
-    listVehiclesAction(1, 100),
-  ])
+  const filters = {
+    vehicleId,
+    fuelType: fuelType as 'DIESEL' | 'PETROL' | 'CNG' | 'ELECTRIC',
+    dateFrom,
+    dateTo,
+  }
+
+  const result = await listFuelEntriesAction(page, 10, filters)
 
   if (!result.success) {
     return <div className="text-red-600">{result.error}</div>
   }
 
+  const totalPages = Math.max(1, Math.ceil(result.total / 10))
+  const currentPage = totalPages === 0 ? 1 : Math.min(page, totalPages)
+  let entries = result.entries as any
+
+  if (currentPage !== page && totalPages > 0) {
+    const pageResult = await listFuelEntriesAction(currentPage, 10, filters)
+    if (!pageResult.success) {
+      return <div className="text-red-600">{pageResult.error}</div>
+    }
+    entries = pageResult.entries as any
+  }
+
   return (
-    <FuelTable data={result.entries as any} />
+    <FuelTable data={entries} page={currentPage} total={result.total} />
   )
 }
 

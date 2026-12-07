@@ -57,22 +57,26 @@ export const authOptions: NextAuthOptions = {
         return token
       }
 
-      const currentUser = await prisma.user.findUnique({
-        where: { id: token.id },
-        include: { assignedRole: true },
-      })
+      try {
+        const currentUser = await prisma.user.findUnique({
+          where: { id: token.id },
+          include: { assignedRole: true },
+        })
 
-      if (!currentUser || !currentUser.isActive) {
-        token.permissions = []
-        return token
+        if (!currentUser || !currentUser.isActive) {
+          token.permissions = []
+          return token
+        }
+
+        token.role = currentUser.role
+        token.permissions = currentUser.role === 'ADMIN'
+          ? ['*']
+          : Array.isArray(currentUser.assignedRole?.permissions)
+            ? (currentUser.assignedRole.permissions as string[])
+            : []
+      } catch {
+        // Keep existing token if DB is unreachable; don't log the user out.
       }
-
-      token.role = currentUser.role
-      token.permissions = currentUser.role === 'ADMIN'
-        ? ['*']
-        : Array.isArray(currentUser.assignedRole?.permissions)
-          ? (currentUser.assignedRole.permissions as string[])
-          : []
 
       return token
     },
@@ -90,6 +94,18 @@ export const authOptions: NextAuthOptions = {
   },
   session: {
     strategy: 'jwt',
+    maxAge: 30 * 24 * 60 * 60, // 30 days
+  },
+  cookies: {
+    sessionToken: {
+      name: `next-auth.session-token`,
+      options: {
+        httpOnly: true,
+        sameSite: 'lax',
+        path: '/',
+        secure: process.env.NEXTAUTH_URL?.startsWith('https') || false,
+      },
+    },
   },
   secret: process.env.NEXTAUTH_SECRET,
 }

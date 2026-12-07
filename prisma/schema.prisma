@@ -162,6 +162,7 @@ model BankAccount {
   tyres    Tyre[]
   driverAdvances DriverAdvance[]
   staffAdvances StaffAdvance[]
+  maintenanceJobs MaintenanceJob[]
 
   @@unique([bankName, accountNumber])
   @@index([isActive])
@@ -595,6 +596,7 @@ model MaintenanceJob {
   createdById     String?
   updatedById     String?
   deletedById     String?
+  bankAccountId   String?
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
   deletedAt       DateTime?
@@ -602,11 +604,13 @@ model MaintenanceJob {
   vehicle      Vehicle   @relation(fields: [vehicleId], references: [id])
   driver       Driver?   @relation(fields: [driverId], references: [id], onDelete: SetNull)
   workshop     Workshop? @relation(fields: [workshopId], references: [id])
+  bankAccount  BankAccount? @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
   createdBy    User?     @relation("MaintenanceJobCreatedBy", fields: [createdById], references: [id])
 
   @@index([vehicleId, jobDate])
   @@index([jobDate])
   @@index([driverId])
+  @@index([bankAccountId])
   @@index([deletedAt])
   @@map("maintenance_jobs")
 }
@@ -618,6 +622,7 @@ model Tyre {
   axlePosition    String
   brand           String
   size            String
+  tyreNumber      String?    @unique
   vendorName      String?
   bankAccountId   String?
   purchaseDate    DateTime

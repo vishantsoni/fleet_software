@@ -144,11 +144,12 @@ export async function listMaintenanceJobsAction(filters: {
         skip: (page - 1) * limit,
         take: limit,
         orderBy: { jobDate: 'desc' },
-        include: {
-          vehicle: true,
-          workshop: true,
-          driver: true,
-        },
+      include: {
+        vehicle: true,
+        workshop: true,
+        driver: true,
+        bankAccount: true,
+      },
       }),
       prisma.maintenanceJob.count({ where }),
     ])

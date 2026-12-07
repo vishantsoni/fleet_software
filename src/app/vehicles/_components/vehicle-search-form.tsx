@@ -2,6 +2,7 @@
 
 import { useRouter, usePathname, useSearchParams } from 'next/navigation'
 import { Search } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 
 export function VehicleSearchForm() {
   const router = useRouter()
@@ -22,6 +23,10 @@ export function VehicleSearchForm() {
     if (status) params.set('status', status)
 
     router.push(`${pathname}?${params.toString()}`)
+  }
+
+  const handleReset = () => {
+    router.push(pathname)
   }
 
   return (
@@ -54,6 +59,9 @@ export function VehicleSearchForm() {
         <option value="ACTIVE">Active</option>
         <option value="INACTIVE">Inactive</option>
       </select>
+
+      <Button type="submit">Apply Filters</Button>
+      <Button variant="outline" onClick={handleReset}>Reset</Button>
     </form>
   )
 }

@@ -11,7 +11,10 @@ export async function listFuelEntriesAction(
     dateFrom?: string
     dateTo?: string
   } = {}
-) {
+): Promise<
+  | { success: true; entries: any[]; total: number; page: number; limit: number }
+  | { success: false; error: string }
+> {
   try {
     const result = await FuelService.search(page, limit, {
       vehicleId: filters.vehicleId,

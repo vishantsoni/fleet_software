@@ -1,15 +1,16 @@
 import { MaintenanceForm } from '../_components/maintenance-form'
-import { listVehiclesAction, listDriversAction } from '@/server/actions'
+import { listVehiclesAction, listDriversAction, listBankAccountsAction } from '@/server/actions'
 import prisma from '@/lib/prisma'
 
 export default async function NewMaintenanceJobPage() {
-  const [vehiclesResult, workshops, driversResult] = await Promise.all([
+  const [vehiclesResult, workshops, driversResult, bankAccounts] = await Promise.all([
     listVehiclesAction(1, 1000, '', '', 'ACTIVE'),
     prisma.workshop.findMany({
       orderBy: { name: 'asc' },
       select: { id: true, name: true },
     }),
     listDriversAction(1, 1000, '', 'ACTIVE'),
+    listBankAccountsAction(),
   ])
 
   if (!vehiclesResult.success || !('vehicles' in vehiclesResult)) {
@@ -51,6 +52,13 @@ export default async function NewMaintenanceJobPage() {
                 id: driver.id,
                 fullName: driver.fullName,
                 licenseNumber: driver.licenseNumber,
+              }))
+            : []}
+          bankAccounts={Array.isArray(bankAccounts)
+            ? bankAccounts.map((account) => ({
+                id: account.id,
+                bankName: account.bankName,
+                accountNumber: account.accountNumber,
               }))
             : []}
         />

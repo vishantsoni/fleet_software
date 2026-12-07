@@ -21,7 +21,7 @@ import {
   getSortedRowModel,
   SortingState,
 } from '@tanstack/react-table'
-import { ArrowUpDown, Banknote, ChevronLeft, ChevronRight, FileText, Pencil, Power } from 'lucide-react'
+import { ArrowUpDown, Banknote, ChevronLeft, ChevronRight, FileText, Loader2, Pencil, Power } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { formatCurrency } from '@/server/utils/formatters'
 import { useToast } from '@/components/ui/toast'
@@ -213,7 +213,11 @@ export function DriverTable({ data, page, total }: DriverTableProps) {
               aria-label={`${driver.status === 'ACTIVE' ? 'Deactivate' : 'Activate'} ${driver.fullName}`}
               title={driver.status === 'ACTIVE' ? 'Deactivate driver' : 'Activate driver'}
             >
-              <Power className={`h-4 w-4 ${driver.status === 'ACTIVE' ? 'text-amber-600' : 'text-green-600'}`} />
+              {updatingStatusId === driver.id ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Power className={`h-4 w-4 ${driver.status === 'ACTIVE' ? 'text-amber-600' : 'text-green-600'}`} />
+              )}
             </Button>
           </div>
         )
@@ -350,7 +354,11 @@ export function DriverTable({ data, page, total }: DriverTableProps) {
                   disabled={updatingStatusId === driver.id}
                   className="w-full"
                 >
-                  <Power className="h-4 w-4 mr-2" />
+                  {updatingStatusId === driver.id ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Power className="h-4 w-4 mr-2" />
+                  )}
                   {driver.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
                 </Button>
               </div>

@@ -93,6 +93,7 @@ export async function listTyres(filters: {
       orderBy: { purchaseDate: 'desc' },
       include: {
         vehicle: true,
+        driver: true,
       },
     }),
     prisma.tyre.count({ where }),

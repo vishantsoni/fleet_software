@@ -16,10 +16,12 @@ export async function updateMaintenanceJob(id: string, input: z.infer<typeof Upd
       ...validated,
       totalCost,
     },
-    include: {
-      vehicle: true,
-      workshop: true,
-    },
+      include: {
+        vehicle: true,
+        workshop: true,
+        driver: true,
+        bankAccount: true,
+      },
   })
 
   revalidatePath('/maintenance')
