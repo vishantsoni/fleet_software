@@ -26,7 +26,7 @@ export async function fitBattery(input: unknown) {
   const data = BatterySchema.parse(input)
   const battery = await prisma.battery.create({
     data,
-    include: { vehicle: true, driver: true },
+    include: { vehicle: true, driver: true, bankAccount: true },
   })
   await writeAuditLog({ entityType: 'Battery', entityId: battery.id, action: 'CREATE', after: battery })
   revalidatePath('/batteries')
@@ -43,7 +43,7 @@ export async function updateBattery(id: string, input: unknown) {
   const battery = await prisma.battery.update({
     where: { id },
     data,
-    include: { vehicle: true, driver: true },
+    include: { vehicle: true, driver: true, bankAccount: true },
   })
   await writeAuditLog({ entityType: 'Battery', entityId: id, action: 'UPDATE', before, after: battery })
   revalidatePath('/batteries')
@@ -120,7 +120,7 @@ export async function listBatteries(filters: { page?: number; limit?: number; ve
   if (status) where.status = status
   if (brand) where.brand = { contains: brand, mode: 'insensitive' }
   const [batteries, total] = await Promise.all([
-    prisma.battery.findMany({ where, skip: (page - 1) * limit, take: limit, orderBy: { purchaseDate: 'desc' }, include: { vehicle: true, driver: true } }),
+    prisma.battery.findMany({ where, skip: (page - 1) * limit, take: limit, orderBy: { purchaseDate: 'desc' }, include: { vehicle: true, driver: true, bankAccount: true } }),
     prisma.battery.count({ where }),
   ])
   return { batteries, total, page, limit, totalPages: Math.ceil(total / limit) }

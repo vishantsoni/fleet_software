@@ -6,24 +6,51 @@ import { BatteryForm } from './battery-form'
 import { useToast } from '@/components/ui/toast'
 import { Trash2 } from 'lucide-react'
 
+const PAGE_SIZE = 10
+
 export function BatteryTable() {
   const [batteries, setBatteries] = useState<any[]>([])
   const [showForm, setShowForm] = useState(false)
   const [editingBattery, setEditingBattery] = useState<any | null>(null)
+  const [page, setPage] = useState(1)
+  const [total, setTotal] = useState(0)
+  const [refreshKey, setRefreshKey] = useState(0)
+  const [isLoading, setIsLoading] = useState(true)
   const { toast } = useToast()
 
-  const fetchBatteries = async () => {
-    const res = await fetch('/api/batteries')
-    const data = await res.json()
-    if (!res.ok) throw new Error(data.error || 'Failed to load batteries')
-    setBatteries(data.batteries || [])
-  }
-
   useEffect(() => {
-    fetchBatteries().catch((error) => {
-      console.error('Failed to load batteries:', error)
-    })
-  }, [])
+    let active = true
+    const fetchBatteries = async () => {
+      setIsLoading(true)
+      try {
+        const res = await fetch(`/api/batteries?page=${page}&limit=${PAGE_SIZE}`)
+        const data = await res.json()
+        if (!res.ok) throw new Error(data.error || 'Failed to load batteries')
+        if (!active) return
+
+        const loadedTotal = Number(data.total) || 0
+        const lastPage = Math.max(1, Math.ceil(loadedTotal / PAGE_SIZE))
+        setTotal(loadedTotal)
+        if (page > lastPage) {
+          setPage(lastPage)
+          return
+        }
+        setBatteries(data.batteries || [])
+      } catch (error) {
+        if (active) console.error('Failed to load batteries:', error)
+      } finally {
+        if (active) setIsLoading(false)
+      }
+    }
+
+    fetchBatteries()
+    return () => {
+      active = false
+    }
+  }, [page, refreshKey])
+
+  const refreshBatteries = () => setRefreshKey((key) => key + 1)
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
   const closeForm = () => {
     setShowForm(false)
@@ -39,13 +66,8 @@ export function BatteryTable() {
           onClose={closeForm}
           onSuccess={() => {
             closeForm()
-            fetchBatteries().catch((error) => {
-              toast({
-                title: 'Error',
-                description: error instanceof Error ? error.message : 'Failed to refresh batteries',
-                variant: 'destructive',
-              })
-            })
+            setPage(1)
+            refreshBatteries()
           }}
         />
       )}
@@ -59,6 +81,7 @@ export function BatteryTable() {
                <th className="p-2 text-left font-medium">Driver</th>
               <th className="p-2 text-left font-medium">Brand</th>
               <th className="p-2 text-left font-medium">Vendor Name</th>
+              <th className="p-2 text-left font-medium">Bank Account</th>
               <th className="p-2 text-left font-medium">Battery Type</th>
               <th className="p-2 text-left font-medium">Model</th>
               <th className="p-2 text-left font-medium">Serial</th>
@@ -74,7 +97,7 @@ export function BatteryTable() {
           <tbody>
             {batteries.length === 0 ? (
               <tr>
-                <td colSpan={14} className="p-6 text-center text-muted-foreground">
+                <td colSpan={15} className="p-6 text-center text-muted-foreground">
                   No batteries found
                 </td>
               </tr>
@@ -85,6 +108,7 @@ export function BatteryTable() {
                    <td className="p-2">{b.driver?.fullName || '—'}</td>
                   <td className="p-2">{b.brand}</td>
                   <td className="p-2">{b.vendorName || '—'}</td>
+                  <td className="p-2">{b.bankAccount ? `${b.bankAccount.bankName} - ${b.bankAccount.accountNumber}` : '—'}</td>
                   <td className="p-2">{b.batteryType || '—'}</td>
                   <td className="p-2">{b.model}</td>
                   <td className="p-2">{b.serialNumber}</td>
@@ -112,7 +136,7 @@ export function BatteryTable() {
                               const data = await res.json()
                               if (!res.ok) throw new Error(data.error || 'Failed to delete')
                               toast({ title: 'Deleted', description: 'Battery record deleted' })
-                              fetchBatteries()
+                              refreshBatteries()
                             } catch (err) {
                               toast({ title: 'Error', description: err instanceof Error ? err.message : 'Failed to delete battery', variant: 'destructive' })
                             }
@@ -154,6 +178,9 @@ export function BatteryTable() {
                   <span className="text-muted-foreground">Vendor:</span> {b.vendorName || '—'}
                 </div>
                 <div>
+                  <span className="text-muted-foreground">Bank Account:</span> {b.bankAccount ? `${b.bankAccount.bankName} - ${b.bankAccount.accountNumber}` : '—'}
+                </div>
+                <div>
                   <span className="text-muted-foreground">Battery Type:</span> {b.batteryType || '—'}
                 </div>
                 <div>
@@ -193,7 +220,7 @@ export function BatteryTable() {
                         const data = await res.json()
                         if (!res.ok) throw new Error(data.error || 'Failed to delete')
                         toast({ title: 'Deleted', description: 'Battery record deleted' })
-                        fetchBatteries()
+                        refreshBatteries()
                       } catch (err) {
                         toast({ title: 'Error', description: err instanceof Error ? err.message : 'Failed to delete battery', variant: 'destructive' })
                       }
@@ -207,6 +234,32 @@ export function BatteryTable() {
             </div>
           ))
         )}
+      </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-muted-foreground">
+          Showing {total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1}-{Math.min(page * PAGE_SIZE, total)} of {total} batteries
+        </p>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setPage((currentPage) => currentPage - 1)}
+            disabled={page <= 1 || isLoading}
+          >
+            Previous
+          </Button>
+          <span className="text-sm">Page {page} of {totalPages}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setPage((currentPage) => currentPage + 1)}
+            disabled={page >= totalPages || isLoading}
+          >
+            Next
+          </Button>
+        </div>
       </div>
     </div>
   )

@@ -160,6 +160,7 @@ model BankAccount {
   expenses Expense[]
   fuelEntries FuelEntry[]
   tyres    Tyre[]
+  batteries Battery[]
   driverAdvances DriverAdvance[]
   staffAdvances StaffAdvance[]
   maintenanceJobs MaintenanceJob[]
@@ -657,6 +658,7 @@ model Battery {
   driverId        String?
   brand           String
   vendorName      String?
+  bankAccountId   String?
   batteryType     String?
   model           String?
   serialNumber    String?
@@ -677,9 +679,11 @@ model Battery {
 
   vehicle Vehicle @relation(fields: [vehicleId], references: [id])
   driver  Driver? @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  bankAccount BankAccount? @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
 
   @@index([vehicleId])
   @@index([driverId])
+  @@index([bankAccountId])
   @@index([status])
   @@index([deletedAt])
   @@map("batteries")

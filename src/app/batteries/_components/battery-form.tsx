@@ -6,8 +6,10 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { DatePicker } from '@/components/ui/date-picker'
 import { SearchableSelect } from '@/components/ui/searchable-select'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { listVehiclesAction, listDriversAction } from '@/server/actions'
+import { listBankAccountsAction } from '@/server/actions/finance'
 import { useToast } from '@/components/ui/toast'
 import { uploadBill } from '@/lib/upload-bill'
 
@@ -17,12 +19,15 @@ export function BatteryForm({ battery, onClose, onSuccess }: BatteryFormProps) {
   const [loading, setLoading] = useState(false)
   const [vehicles, setVehicles] = useState<any[]>([])
   const [drivers, setDrivers] = useState<any[]>([])
+  const [bankAccounts, setBankAccounts] = useState<{ id: string; bankName: string; accountNumber: string; isActive: boolean }[]>([])
+  const [bankAccountError, setBankAccountError] = useState('')
   const { toast } = useToast()
   const [formData, setFormData] = useState({
     vehicleId: battery?.vehicleId || '',
     driverId: battery?.driverId || '',
     brand: battery?.brand || '',
     vendorName: battery?.vendorName || '',
+    bankAccountId: battery?.bankAccountId || '',
     batteryType: battery?.batteryType || '',
     model: battery?.model || '',
     serialNumber: battery?.serialNumber || '',
@@ -50,6 +55,11 @@ export function BatteryForm({ battery, onClose, onSuccess }: BatteryFormProps) {
       } catch {}
     }
     fetchData()
+    listBankAccountsAction(true)
+      .then(setBankAccounts)
+      .catch((error) => {
+        setBankAccountError(error instanceof Error ? error.message : 'Please try again.')
+      })
   }, [])
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -118,6 +128,27 @@ export function BatteryForm({ battery, onClose, onSuccess }: BatteryFormProps) {
             <div className="space-y-2">
               <Label>Vendor Name</Label>
               <Input value={formData.vendorName} onChange={(e) => handleChange('vendorName', e.target.value)} disabled={loading} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="bankAccountId">Bank Account</Label>
+              <Select
+                value={formData.bankAccountId || 'none'}
+                onValueChange={(value) => handleChange('bankAccountId', value === 'none' ? '' : value)}
+                disabled={loading}
+              >
+                <SelectTrigger id="bankAccountId">
+                  <SelectValue placeholder="Select bank account" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Not selected</SelectItem>
+                  {bankAccounts.map((account) => (
+                    <SelectItem key={account.id} value={account.id}>
+                      {account.bankName} - {account.accountNumber}{account.isActive ? '' : ' (Inactive)'}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {bankAccountError && <p className="text-sm text-destructive">Bank accounts unavailable: {bankAccountError}</p>}
             </div>
             <div className="space-y-2">
               <Label>Battery Type</Label>

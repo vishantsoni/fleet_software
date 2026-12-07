@@ -171,6 +171,7 @@ export const BatterySchema = z.object({
   driverId: z.string().optional().nullable(),
   brand: z.string().trim().min(1).max(100),
   vendorName: z.string().trim().max(150).optional().nullable(),
+  bankAccountId: z.string().optional().nullable(),
   batteryType: z.string().trim().max(100).optional().nullable(),
   model: z.string().trim().max(100).optional().nullable(),
   serialNumber: z.string().trim().max(100).optional().nullable(),
