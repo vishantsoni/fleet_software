@@ -16,34 +16,39 @@ export const authOptions: NextAuthOptions = {
           return null
         }
 
-        const user = await prisma.user.findUnique({
-          where: { email: credentials.email },
-          include: { assignedRole: true },
-        })
+        try {
+          const user = await prisma.user.findUnique({
+            where: { email: credentials.email },
+            include: { assignedRole: true },
+          })
 
-        if (!user || !user.isActive) {
+          if (!user || !user.isActive) {
+            return null
+          }
+
+          const isPasswordValid = await bcryptjs.compare(
+            credentials.password,
+            user.passwordHash
+          )
+
+          if (!isPasswordValid) {
+            return null
+          }
+
+          return {
+            id: user.id,
+            email: user.email,
+            name: user.name,
+            role: user.role,
+            permissions: user.role === 'ADMIN'
+              ? ['*']
+              : Array.isArray(user.assignedRole?.permissions)
+                ? (user.assignedRole.permissions as string[])
+                : [],
+          }
+        } catch (error) {
+          console.error('Auth authorize error:', error)
           return null
-        }
-
-        const isPasswordValid = await bcryptjs.compare(
-          credentials.password,
-          user.passwordHash
-        )
-
-        if (!isPasswordValid) {
-          return null
-        }
-
-        return {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          role: user.role,
-          permissions: user.role === 'ADMIN'
-            ? ['*']
-            : Array.isArray(user.assignedRole?.permissions)
-              ? (user.assignedRole.permissions as string[])
-              : [],
         }
       },
     }),
