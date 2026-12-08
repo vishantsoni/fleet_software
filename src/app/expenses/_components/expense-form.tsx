@@ -45,12 +45,8 @@ export function ExpenseForm({ bankAccounts, canReadBankAccounts, vehicles, drive
         bankAccountId: bankAccountId === 'none' ? null : bankAccountId,
         description: formData.get('description'),
         amount: Number(formData.get('amount')),
-        paidBy: formData.get('paidBy') || null,
         paymentMode: formData.get('paymentMode') || null,
-        paymentTime: formData.get('paymentTime') || null,
         remark: formData.get('remark') || null,
-        cngRate: formData.get('cngRate') || null,
-        quantityKg: formData.get('quantityKg') || null,
       })
       if (!result.success) {
         toast({ title: 'Could not save expense', description: result.error, variant: 'destructive' })
@@ -141,24 +137,8 @@ export function ExpenseForm({ bankAccounts, canReadBankAccounts, vehicles, drive
           </div>
         )}
         <div className="space-y-2">
-          <Label htmlFor="paidBy">Paid by</Label>
-          <Input id="paidBy" name="paidBy" maxLength={100} placeholder="e.g. ACCOUNT, Gogi Bhai" />
-        </div>
-        <div className="space-y-2">
           <Label htmlFor="paymentMode">Mode of payment</Label>
           <Input id="paymentMode" name="paymentMode" maxLength={50} placeholder="e.g. NEFT, Paytm, Cash" />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="paymentTime">Time</Label>
-          <Input id="paymentTime" name="paymentTime" type="time" />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="cngRate">CNG rate (INR/kg)</Label>
-          <Input id="cngRate" name="cngRate" type="number" min="0.01" step="0.01" />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="quantityKg">Quantity (kg)</Label>
-          <Input id="quantityKg" name="quantityKg" type="number" min="0.01" step="0.01" />
         </div>
         <div className="space-y-2 sm:col-span-2 lg:col-span-1">
           <Label htmlFor="remark">Remark</Label>

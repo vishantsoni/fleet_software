@@ -25,12 +25,8 @@ interface ExpenseEditFormProps {
     bankAccountId: string | null
     description: string
     amount: number
-    paidBy: string | null
     paymentMode: string | null
-    paymentTime: string | null
     remark: string | null
-    cngRate: number | null
-    quantityKg: number | null
   }
   bankAccounts: { id: string; bankName: string; accountNumber: string }[]
   canReadBankAccounts: boolean
@@ -48,12 +44,8 @@ export function ExpenseEditForm({ expense, bankAccounts, canReadBankAccounts, ve
   const [bankAccountId, setBankAccountId] = useState(expense.bankAccountId || 'none')
   const [description, setDescription] = useState(expense.description)
   const [amount, setAmount] = useState(String(expense.amount))
-  const [paidBy, setPaidBy] = useState(expense.paidBy || '')
   const [paymentMode, setPaymentMode] = useState(expense.paymentMode || '')
-  const [paymentTime, setPaymentTime] = useState(expense.paymentTime || '')
   const [remark, setRemark] = useState(expense.remark || '')
-  const [cngRate, setCngRate] = useState(expense.cngRate == null ? '' : String(expense.cngRate))
-  const [quantityKg, setQuantityKg] = useState(expense.quantityKg == null ? '' : String(expense.quantityKg))
 
   const submitExpense = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -66,12 +58,8 @@ export function ExpenseEditForm({ expense, bankAccounts, canReadBankAccounts, ve
         bankAccountId: bankAccountId === 'none' ? null : bankAccountId,
         description,
         amount: Number(amount),
-        paidBy: paidBy || null,
         paymentMode: paymentMode || null,
-        paymentTime: paymentTime || null,
         remark: remark || null,
-        cngRate: cngRate === '' || cngRate == null ? null : Number(cngRate),
-        quantityKg: quantityKg === '' || quantityKg == null ? null : Number(quantityKg),
       })
       if (!result.success) {
         toast({ title: 'Could not update expense', description: result.error, variant: 'destructive' })
@@ -157,24 +145,8 @@ export function ExpenseEditForm({ expense, bankAccounts, canReadBankAccounts, ve
           </div>
         )}
         <div className="space-y-2">
-          <Label htmlFor="paidBy">Paid by</Label>
-          <Input id="paidBy" value={paidBy} onChange={(event) => setPaidBy(event.target.value)} maxLength={100} placeholder="e.g. ACCOUNT, Gogi Bhai" />
-        </div>
-        <div className="space-y-2">
           <Label htmlFor="paymentMode">Mode of payment</Label>
           <Input id="paymentMode" value={paymentMode} onChange={(event) => setPaymentMode(event.target.value)} maxLength={50} placeholder="e.g. NEFT, Paytm, Cash" />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="paymentTime">Time</Label>
-          <Input id="paymentTime" value={paymentTime} onChange={(event) => setPaymentTime(event.target.value)} type="time" />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="cngRate">CNG rate (INR/kg)</Label>
-          <Input id="cngRate" value={cngRate} onChange={(event) => setCngRate(event.target.value)} type="number" min="0.01" step="0.01" />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="quantityKg">Quantity (kg)</Label>
-          <Input id="quantityKg" value={quantityKg} onChange={(event) => setQuantityKg(event.target.value)} type="number" min="0.01" step="0.01" />
         </div>
         <div className="space-y-2 sm:col-span-2 lg:col-span-1">
           <Label htmlFor="remark">Remark</Label>

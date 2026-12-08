@@ -279,9 +279,7 @@ export async function GET(request: NextRequest, { params }: { params: { resource
         { header: 'Amount', key: 'amount', width: 16 },
         { header: 'Vehicle No', key: 'vehicleNo', width: 18 },
         { header: 'Driver', key: 'driver', width: 24 },
-        { header: 'Paid By', key: 'paidBy', width: 18 },
         { header: 'Payment Mode', key: 'paymentMode', width: 16 },
-        { header: 'Payment Time', key: 'paymentTime', width: 16 },
         { header: 'Bank Account', key: 'bankAccount', width: 24 },
         { header: 'Remark', key: 'remark', width: 30 },
       ], expenses.map((expense) => ({
@@ -290,9 +288,7 @@ export async function GET(request: NextRequest, { params }: { params: { resource
         amount: Number(expense.amount),
         vehicleNo: expense.vehicle?.vehicleNo ?? '',
         driver: expense.driver?.fullName ?? '',
-        paidBy: expense.paidBy,
         paymentMode: expense.paymentMode,
-        paymentTime: expense.paymentTime,
         bankAccount: expense.bankAccount ? `${expense.bankAccount.bankName} - ${expense.bankAccount.accountNumber}` : '',
         remark: expense.remark,
       })))

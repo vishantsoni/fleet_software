@@ -185,15 +185,6 @@ function Toaster() {
 }
 
 function useToast() {
-  const [toasts, setToasts] = React.useState<ToasterToast[]>([])
-
-  React.useEffect(() => {
-    const interval = setInterval(() => {
-      setToasts([...toasts])
-    }, 100)
-    return () => clearInterval(interval)
-  }, [toasts])
-
   const toast = React.useCallback(
     ({ title, description, variant = 'default', action }: { title?: string; description?: string; variant?: 'default' | 'destructive'; action?: ToastActionElement }) => {
       const id = genId()
@@ -205,13 +196,12 @@ function useToast() {
         action,
       }
       addToast(newToast)
-      setToasts([...toasts])
       return id
     },
-    [toasts]
+    []
   )
 
-  return { toast, toasts }
+  return { toast }
 }
 
 export {

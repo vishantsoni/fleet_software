@@ -101,8 +101,8 @@ export const ExpenseSchema = z.object({
   paymentMode: z.string().trim().max(50).optional().nullable(),
   paymentTime: z.string().max(20).optional().nullable(),
   remark: z.string().trim().max(500).optional().nullable(),
-  cngRate: optionalPositiveAmount,
-  quantityKg: optionalPositiveAmount,
+  cngRate: optionalPositiveAmount.optional(),
+  quantityKg: optionalPositiveAmount.optional(),
 })
 
 export const FuelEntrySchema = z.object({

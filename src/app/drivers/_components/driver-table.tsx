@@ -21,7 +21,9 @@ import {
   getSortedRowModel,
   SortingState,
 } from '@tanstack/react-table'
-import { ArrowUpDown, Banknote, ChevronLeft, ChevronRight, FileText, Loader2, Pencil, Power } from 'lucide-react'
+import { ArrowUpDown, Banknote, ChevronLeft, ChevronRight, FileText, Loader2, MoreHorizontal, Pencil, Power } from 'lucide-react'
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
+import Link from 'next/link'
 import { Badge } from '@/components/ui/badge'
 import { formatCurrency } from '@/server/utils/formatters'
 import { useToast } from '@/components/ui/toast'
@@ -42,6 +44,65 @@ interface DriverTableProps {
   data: Driver[]
   page: number
   total: number
+}
+
+interface DriverActionsProps {
+  driver: Driver
+  updating: boolean
+  onToggleStatus: (driver: Driver) => void
+}
+
+const itemClassName =
+  'flex cursor-pointer select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50'
+
+function DriverActions({ driver, updating, onToggleStatus }: DriverActionsProps) {
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
+        <Button type="button" variant="ghost" size="icon" aria-label="Driver actions">
+          <MoreHorizontal className="h-4 w-4" />
+        </Button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          align="end"
+          sideOffset={4}
+          className="z-50 min-w-[160px] rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
+        >
+          <DropdownMenu.Item asChild className={itemClassName}>
+            <Link href={`/drivers/${driver.id}`}>
+              <FileText className="h-4 w-4" />
+              View
+            </Link>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item asChild className={itemClassName}>
+            <Link href={`/drivers/${driver.id}/salary`}>
+              <Banknote className="h-4 w-4" />
+              Salary & Advances
+            </Link>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item asChild className={itemClassName}>
+            <Link href={`/drivers/${driver.id}/edit`}>
+              <Pencil className="h-4 w-4" />
+              Edit
+            </Link>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item
+            className={`${itemClassName} ${driver.status === 'ACTIVE' ? 'text-amber-600 focus:text-amber-600' : 'text-green-600 focus:text-green-600'}`}
+            disabled={updating}
+            onSelect={() => onToggleStatus(driver)}
+          >
+            {updating ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Power className="h-4 w-4" />
+            )}
+            {driver.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  )
 }
 
 export function DriverTable({ data, page, total }: DriverTableProps) {
@@ -177,48 +238,12 @@ export function DriverTable({ data, page, total }: DriverTableProps) {
       cell: ({ row }) => {
         const driver = row.original
         return (
-          <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => router.push(`/drivers/${driver.id}`)}
-              aria-label={`View ${driver.fullName}`}
-              title="View driver"
-            >
-              <FileText className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => router.push(`/drivers/${driver.id}/salary`)}
-              aria-label={`Manage salary and advances for ${driver.fullName}`}
-              title="Salary & advances"
-            >
-              <Banknote className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => router.push(`/drivers/${driver.id}/edit`)}
-              aria-label={`Edit ${driver.fullName}`}
-              title="Edit driver"
-            >
-              <Pencil className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => void toggleDriverStatus(driver)}
-              disabled={updatingStatusId === driver.id}
-              aria-label={`${driver.status === 'ACTIVE' ? 'Deactivate' : 'Activate'} ${driver.fullName}`}
-              title={driver.status === 'ACTIVE' ? 'Deactivate driver' : 'Activate driver'}
-            >
-              {updatingStatusId === driver.id ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Power className={`h-4 w-4 ${driver.status === 'ACTIVE' ? 'text-amber-600' : 'text-green-600'}`} />
-              )}
-            </Button>
+          <div className="flex justify-center">
+            <DriverActions
+              driver={driver}
+              updating={updatingStatusId === driver.id}
+              onToggleStatus={(selectedDriver) => void toggleDriverStatus(selectedDriver)}
+            />
           </div>
         )
       },
@@ -319,48 +344,12 @@ export function DriverTable({ data, page, total }: DriverTableProps) {
                   <span className="text-muted-foreground">Total Cost:</span> {formatCurrency(driver.totalCost)}
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-2 pt-2 border-t">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => router.push(`/drivers/${driver.id}`)}
-                  className="w-full"
-                >
-                  <FileText className="h-4 w-4 mr-2" />
-                  View
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => router.push(`/drivers/${driver.id}/salary`)}
-                  className="w-full"
-                >
-                  <Banknote className="h-4 w-4 mr-2" />
-                  Salary / Advance
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => router.push(`/drivers/${driver.id}/edit`)}
-                  className="w-full"
-                >
-                  <Pencil className="h-4 w-4 mr-2" />
-                  Edit
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void toggleDriverStatus(driver)}
-                  disabled={updatingStatusId === driver.id}
-                  className="w-full"
-                >
-                  {updatingStatusId === driver.id ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : (
-                    <Power className="h-4 w-4 mr-2" />
-                  )}
-                  {driver.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
-                </Button>
+              <div className="flex justify-end pt-2 border-t">
+                <DriverActions
+                  driver={driver}
+                  updating={updatingStatusId === driver.id}
+                  onToggleStatus={(selectedDriver) => void toggleDriverStatus(selectedDriver)}
+                />
               </div>
             </div>
           ))
