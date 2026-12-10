@@ -66,7 +66,7 @@ export default async function FuelPage({ searchParams }: FuelPageProps) {
   const dateFrom = params.dateFrom || ''
   const dateTo = params.dateTo || ''
 
-  const vehiclesResult = await listVehiclesAction(1, 100)
+  const vehiclesResult = await listVehiclesAction(1, 1000)
   const exportParams = new URLSearchParams()
   if (vehicleId) exportParams.set('vehicleId', vehicleId)
   if (fuelType) exportParams.set('fuelType', fuelType)

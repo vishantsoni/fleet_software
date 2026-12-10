@@ -48,6 +48,17 @@ function getFileExtension(file: File, bytes: Buffer) {
   return extension === '.jpeg' ? '.jpg' : extension
 }
 
+function toErrorResponse(error: unknown) {
+  if (error instanceof Error && error.message.startsWith('Insufficient permissions')) {
+    return NextResponse.json({ error: error.message }, { status: 403 })
+  }
+  if (error instanceof Error && error.message === 'Authentication required') {
+    return NextResponse.json({ error: error.message }, { status: 401 })
+  }
+  console.error('Failed to save vehicle document', error)
+  return NextResponse.json({ error: 'Could not save the vehicle document.' }, { status: 500 })
+}
+
 export async function POST(request: NextRequest) {
   const session = await getServerSession(authOptions)
   if (!session) {
@@ -120,15 +131,13 @@ export async function POST(request: NextRequest) {
       } catch (cleanupError) {
         console.error('Failed to remove an incomplete vehicle document upload', cleanupError)
       }
-      console.error('Failed to save vehicle document', error)
-      return NextResponse.json({ error: 'Could not save the vehicle document.' }, { status: 500 })
+      return toErrorResponse(error)
     }
   } else {
     try {
       await createVehicleDocument(vehicleId, { ...validation.data, fileUrl: null })
     } catch (error) {
-      console.error('Failed to save vehicle document', error)
-      return NextResponse.json({ error: 'Could not save the vehicle document.' }, { status: 500 })
+      return toErrorResponse(error)
     }
   }
 

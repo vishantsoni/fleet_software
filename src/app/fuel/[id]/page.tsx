@@ -62,7 +62,7 @@ async function FuelDetailContent({ params }: FuelDetailPageProps) {
         </div>
         <div className="rounded-lg border bg-card p-4">
           <h3 className="text-sm font-medium text-muted-foreground">Litres</h3>
-          <p className="text-lg font-semibold">{formatNumber(entry.litres, 2)} L</p>
+          <p className="text-lg font-semibold">{formatNumber(entry.litres, 3)} L</p>
         </div>
         <div className="rounded-lg border bg-card p-4">
           <h3 className="text-sm font-medium text-muted-foreground">Rate per Litre</h3>
@@ -79,13 +79,13 @@ async function FuelDetailContent({ params }: FuelDetailPageProps) {
         <div className="rounded-lg border bg-card p-4">
           <h3 className="text-sm font-medium text-muted-foreground">KM Since Last Fill</h3>
           <p className="text-lg font-semibold">
-            {entry.fuelEconomy !== undefined ? `${formatNumber(entry.kmSinceLastFill, 2)} km` : 'N/A'}
+            {entry.fuelEconomy !== undefined ? `${formatNumber(entry.kmSinceLastFill, 3)} km` : 'N/A'}
           </p>
         </div>
         <div className="rounded-lg border bg-card p-4">
           <h3 className="text-sm font-medium text-muted-foreground">Fuel Economy</h3>
           <p className="text-lg font-semibold">
-            {entry.fuelEconomy !== undefined ? `${formatNumber(entry.fuelEconomy, 2)} km/L` : 'N/A'}
+            {entry.fuelEconomy !== undefined ? `${formatNumber(entry.fuelEconomy, 3)} km/L` : 'N/A'}
           </p>
         </div>
         <div className="rounded-lg border bg-card p-4">

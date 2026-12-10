@@ -64,12 +64,12 @@ export function FuelForm({ entry, onSuccess }: FuelFormProps) {
   })
 
   useEffect(() => {
-    listVehiclesAction(1, 100).then((result) => {
+    listVehiclesAction(1, 1000).then((result) => {
       if (result.success && 'vehicles' in result) {
         setVehicles(result.vehicles)
       }
     })
-    listDriversAction(1, 100, undefined, 'ACTIVE').then((result) => {
+    listDriversAction(1, 1000, undefined, 'ACTIVE').then((result) => {
       if (result.success && 'drivers' in result) {
         setDrivers(result.drivers)
       }
@@ -309,8 +309,8 @@ export function FuelForm({ entry, onSuccess }: FuelFormProps) {
           <Input
             id="litres"
             type="number"
-            step="0.01"
-            min="0.01"
+            step="0.001"
+            min="0.001"
             value={formData.litres}
             onChange={(e) => setFormData({ ...formData, litres: parseFloat(e.target.value) || 0 })}
           />
@@ -322,8 +322,8 @@ export function FuelForm({ entry, onSuccess }: FuelFormProps) {
           <Input
             id="ratePerLitre"
             type="number"
-            step="0.01"
-            min="0.01"
+            step="0.001"
+            min="0.001"
             value={formData.ratePerLitre}
             onChange={(e) => setFormData({ ...formData, ratePerLitre: parseFloat(e.target.value) || 0 })}
           />
@@ -346,7 +346,7 @@ export function FuelForm({ entry, onSuccess }: FuelFormProps) {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 bg-gray-50 rounded-lg">
         <div className="space-y-2">
           <Label>Total Amount (₹)</Label>
-          <div className="text-2xl font-bold text-primary">{totalAmount.toFixed(2)}</div>
+          <div className="text-2xl font-bold text-primary">{totalAmount.toFixed(3)}</div>
         </div>
         <div className="space-y-2">
           <Label>KM Since Last Fill</Label>
@@ -354,7 +354,7 @@ export function FuelForm({ entry, onSuccess }: FuelFormProps) {
             {isCalculating
               ? 'Calculating...'
               : calculatedKm !== null
-                ? calculatedKm.toFixed(2)
+                ? calculatedKm.toFixed(3)
                 : 'No previous fuel fill'}
           </div>
         </div>
@@ -364,7 +364,7 @@ export function FuelForm({ entry, onSuccess }: FuelFormProps) {
             {isCalculating
               ? 'Calculating...'
               : calculatedEconomy !== null
-                ? calculatedEconomy.toFixed(2)
+                ? calculatedEconomy.toFixed(3)
                 : hasPreviousFill
                   ? 'N/A'
                   : 'Available after next fill'}

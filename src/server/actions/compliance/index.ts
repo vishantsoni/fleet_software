@@ -11,12 +11,17 @@ import { calculateDaysToExpiry, calculateAlertStatus } from '@/server/utils/calc
 import { requirePermission } from '@/lib/permissions'
 import { writeAuditLog } from '@/lib/audit-log'
 
-async function checkComplianceAuth(action: 'read' | 'create' | 'update' | 'delete') {
+async function checkComplianceAuth(action: 'read' | 'create' | 'update' | 'delete', entityModule?: 'drivers' | 'vehicles') {
   const session = await getServerSession(authOptions)
   if (!session) {
     return { success: false, error: 'Authentication required', session: null }
   }
-  if (!requirePermission(session.user.permissions || [], 'compliance', action, session.user.role)) {
+  const permissions = session.user.permissions || []
+  const hasCompliance = requirePermission(permissions, 'compliance', action, session.user.role)
+  const hasEntityPermission = entityModule
+    ? requirePermission(permissions, entityModule, action, session.user.role)
+    : false
+  if (!hasCompliance && !hasEntityPermission) {
     return { success: false, error: `Insufficient permissions to ${action} compliance documents`, session: null }
   }
   return { success: true, session }
@@ -26,7 +31,7 @@ export async function createVehicleDocument(
   vehicleId: string,
   input: z.infer<typeof CreateDocumentSchema>
 ) {
-  const auth = await checkComplianceAuth('create')
+  const auth = await checkComplianceAuth('create', 'vehicles')
   if (!auth.success) throw new Error(auth.error)
 
   const validated = CreateDocumentSchema.parse(input)
@@ -54,7 +59,7 @@ export async function createVehicleDocument(
 }
 
 export async function deleteVehicleDocument(id: string) {
-  const auth = await checkComplianceAuth('delete')
+  const auth = await checkComplianceAuth('delete', 'vehicles')
   if (!auth.success) throw new Error(auth.error)
 
   const document = await prisma.vehicleDocument.findUnique({ where: { id } })
@@ -84,7 +89,7 @@ export async function createDriverDocument(
   driverId: string,
   input: z.infer<typeof CreateDocumentSchema>
 ) {
-  const auth = await checkComplianceAuth('create')
+  const auth = await checkComplianceAuth('create', 'drivers')
   if (!auth.success) throw new Error(auth.error)
 
   const validated = CreateDocumentSchema.parse(input)
@@ -116,7 +121,7 @@ export async function updateDocument(
   entityType: 'VEHICLE' | 'DRIVER',
   input: z.infer<typeof UpdateDocumentSchema>
 ) {
-  const auth = await checkComplianceAuth('update')
+  const auth = await checkComplianceAuth('update', entityType === 'VEHICLE' ? 'vehicles' : 'drivers')
   if (!auth.success) throw new Error(auth.error)
 
   const validated = UpdateDocumentSchema.parse(input)
@@ -166,7 +171,7 @@ export async function renewDocument(
   entityType: 'VEHICLE' | 'DRIVER',
   newExpiryDate: Date
 ) {
-  const auth = await checkComplianceAuth('update')
+  const auth = await checkComplianceAuth('update', entityType === 'VEHICLE' ? 'vehicles' : 'drivers')
   if (!auth.success) throw new Error(auth.error)
 
   const today = new Date()
@@ -224,7 +229,7 @@ export async function listVehicleDocuments(filters: {
   page?: number
   limit?: number
 }) {
-  const auth = await checkComplianceAuth('read')
+  const auth = await checkComplianceAuth('read', 'vehicles')
   if (!auth.success) throw new Error(auth.error)
 
   const { vehicleId, documentType, alertStatus, page = 1, limit = 20 } = filters
@@ -258,7 +263,7 @@ export async function listVehicleDocuments(filters: {
 }
 
 export async function deleteDriverDocument(id: string) {
-  const auth = await checkComplianceAuth('delete')
+  const auth = await checkComplianceAuth('delete', 'drivers')
   if (!auth.success) throw new Error(auth.error)
 
   const document = await prisma.driverDocument.findUnique({ where: { id } })
@@ -291,7 +296,7 @@ export async function listDriverDocuments(filters: {
   page?: number
   limit?: number
 }) {
-  const auth = await checkComplianceAuth('read')
+  const auth = await checkComplianceAuth('read', 'drivers')
   if (!auth.success) throw new Error(auth.error)
 
   const { driverId, documentType, alertStatus, page = 1, limit = 20 } = filters

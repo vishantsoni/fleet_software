@@ -29,6 +29,17 @@ function getFileExtension(file: File, bytes: Buffer) {
   return extension === '.jpeg' ? '.jpg' : extension
 }
 
+function toErrorResponse(error: unknown) {
+  if (error instanceof Error && error.message.startsWith('Insufficient permissions')) {
+    return NextResponse.json({ error: error.message }, { status: 403 })
+  }
+  if (error instanceof Error && error.message === 'Authentication required') {
+    return NextResponse.json({ error: error.message }, { status: 401 })
+  }
+  console.error('Failed to save driver document', error)
+  return NextResponse.json({ error: 'Could not save the driver document.' }, { status: 500 })
+}
+
 export async function POST(request: NextRequest) {
   const session = await getServerSession(authOptions)
   if (!session) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
@@ -77,15 +88,13 @@ export async function POST(request: NextRequest) {
       await createDriverDocument(driverId, { ...validation.data, fileUrl })
     } catch (error) {
       try { await rm(savedFilePath, { force: true }) } catch {}
-      console.error('Failed to save driver document', error)
-      return NextResponse.json({ error: 'Could not save the driver document.' }, { status: 500 })
+      return toErrorResponse(error)
     }
   } else {
     try {
       await createDriverDocument(driverId, { ...validation.data, fileUrl: null })
     } catch (error) {
-      console.error('Failed to save driver document', error)
-      return NextResponse.json({ error: 'Could not save the driver document.' }, { status: 500 })
+      return toErrorResponse(error)
     }
   }
 

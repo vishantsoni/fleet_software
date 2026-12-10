@@ -145,7 +145,7 @@ export function FuelTable({ data, page, total }: FuelTableProps) {
           <ArrowUpDown className="ml-2 h-4 w-4" />
         </Button>
       ),
-      cell: ({ row }) => formatNumber(row.getValue('litres'), 2),
+      cell: ({ row }) => formatNumber(row.getValue('litres'), 3),
     },
     {
       accessorKey: 'ratePerLitre',
@@ -188,7 +188,7 @@ export function FuelTable({ data, page, total }: FuelTableProps) {
       cell: ({ row }) =>
         row.original.fuelEconomy === undefined
           ? '-'
-          : formatNumber(row.getValue('kmSinceLastFill'), 2),
+          : formatNumber(row.getValue('kmSinceLastFill'), 3),
     },
     {
       accessorKey: 'fuelEconomy',
@@ -200,7 +200,7 @@ export function FuelTable({ data, page, total }: FuelTableProps) {
       ),
       cell: ({ row }) => {
         const economy = row.getValue('fuelEconomy') as number | undefined
-        return economy !== undefined ? formatNumber(economy, 2) : '-'
+        return economy !== undefined ? formatNumber(economy, 3) : '-'
       },
     },
     {
@@ -326,7 +326,7 @@ export function FuelTable({ data, page, total }: FuelTableProps) {
                   {entry.bankAccount ? `${entry.bankAccount.bankName} - ${entry.bankAccount.accountNumber}` : '-'}
                 </div>
                 <div>
-                  <span className="text-muted-foreground">Litres:</span> {formatNumber(entry.litres, 2)}
+                  <span className="text-muted-foreground">Litres:</span> {formatNumber(entry.litres, 3)}
                 </div>
                 <div>
                   <span className="text-muted-foreground">Rate/L:</span> {formatCurrency(entry.ratePerLitre)}
@@ -338,7 +338,7 @@ export function FuelTable({ data, page, total }: FuelTableProps) {
                   <span className="text-muted-foreground">Odometer:</span> {formatNumber(entry.odometerReading, 0)} km
                 </div>
                 <div>
-                  <span className="text-muted-foreground">Economy:</span> {entry.fuelEconomy !== undefined ? `${formatNumber(entry.fuelEconomy, 2)} km/L` : '-'}
+                  <span className="text-muted-foreground">Economy:</span> {entry.fuelEconomy !== undefined ? `${formatNumber(entry.fuelEconomy, 3)} km/L` : '-'}
                 </div>
               </div>
               <div className="flex items-center gap-2 pt-2 border-t">
