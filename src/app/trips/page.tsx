@@ -13,6 +13,8 @@ interface TripsPageProps {
     startDate?: string
     endDate?: string
     tripType?: string
+    vehicleId?: string
+    driverId?: string
   }>
 }
 
@@ -23,6 +25,8 @@ export default async function TripsPage({ searchParams }: TripsPageProps) {
   if (params.startDate) exportParams.set('startDate', params.startDate)
   if (params.endDate) exportParams.set('endDate', params.endDate)
   if (params.tripType) exportParams.set('tripType', params.tripType)
+  if (params.vehicleId) exportParams.set('vehicleId', params.vehicleId)
+  if (params.driverId) exportParams.set('driverId', params.driverId)
   const exportQuery = exportParams.toString()
   const exportHref = exportQuery
     ? `/api/exports/trips?${exportQuery}`
@@ -65,6 +69,8 @@ async function TripsContent({ searchParams }: TripsPageProps) {
     startDate: params.startDate,
     endDate: params.endDate,
     tripType: params.tripType,
+     vehicleId: params.vehicleId,
+     driverId: params.driverId,
   })
 
   if (!('trips' in result) || !Array.isArray(result.trips) || typeof result.total !== 'number') {
@@ -86,6 +92,8 @@ async function TripsContent({ searchParams }: TripsPageProps) {
       startDate: params.startDate,
       endDate: params.endDate,
       tripType: params.tripType,
+     vehicleId: params.vehicleId,
+     driverId: params.driverId,
     })
     if (!('trips' in pageResult) || !Array.isArray(pageResult.trips)) {
       return (
@@ -112,3 +120,4 @@ async function TripsContent({ searchParams }: TripsPageProps) {
 
   return <TripTable trips={trips} page={currentPage} total={result.total} />
 }
+

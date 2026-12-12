@@ -155,7 +155,7 @@ export function FuelTable({ data, page, total }: FuelTableProps) {
           <ArrowUpDown className="ml-2 h-4 w-4" />
         </Button>
       ),
-      cell: ({ row }) => formatCurrency(row.getValue('ratePerLitre')),
+      cell: ({ row }) => formatCurrency(row.getValue('ratePerLitre'), 3),
     },
     {
       accessorKey: 'totalAmount',
@@ -165,7 +165,7 @@ export function FuelTable({ data, page, total }: FuelTableProps) {
           <ArrowUpDown className="ml-2 h-4 w-4" />
         </Button>
       ),
-      cell: ({ row }) => formatCurrency(row.getValue('totalAmount')),
+      cell: ({ row }) => formatCurrency(row.getValue('totalAmount'), 3),
     },
     {
       accessorKey: 'odometerReading',
@@ -329,10 +329,10 @@ export function FuelTable({ data, page, total }: FuelTableProps) {
                   <span className="text-muted-foreground">Litres:</span> {formatNumber(entry.litres, 3)}
                 </div>
                 <div>
-                  <span className="text-muted-foreground">Rate/L:</span> {formatCurrency(entry.ratePerLitre)}
+                  <span className="text-muted-foreground">Rate/L:</span> {formatCurrency(entry.ratePerLitre, 3)}
                 </div>
                 <div className="font-semibold">
-                  <span className="text-muted-foreground font-normal">Total:</span> {formatCurrency(entry.totalAmount)}
+                  <span className="text-muted-foreground font-normal">Total:</span> {formatCurrency(entry.totalAmount, 3)}
                 </div>
                 <div>
                   <span className="text-muted-foreground">Odometer:</span> {formatNumber(entry.odometerReading, 0)} km

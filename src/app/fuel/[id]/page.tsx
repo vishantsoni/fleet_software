@@ -66,11 +66,11 @@ async function FuelDetailContent({ params }: FuelDetailPageProps) {
         </div>
         <div className="rounded-lg border bg-card p-4">
           <h3 className="text-sm font-medium text-muted-foreground">Rate per Litre</h3>
-          <p className="text-lg font-semibold">{formatCurrency(entry.ratePerLitre)}</p>
+          <p className="text-lg font-semibold">{formatCurrency(entry.ratePerLitre, 3)}</p>
         </div>
         <div className="rounded-lg border bg-card p-4">
           <h3 className="text-sm font-medium text-muted-foreground">Total Amount</h3>
-          <p className="text-lg font-semibold text-primary">{formatCurrency(entry.totalAmount)}</p>
+          <p className="text-lg font-semibold text-primary">{formatCurrency(entry.totalAmount, 3)}</p>
         </div>
         <div className="rounded-lg border bg-card p-4">
           <h3 className="text-sm font-medium text-muted-foreground">Odometer Reading</h3>

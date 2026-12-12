@@ -1,9 +1,9 @@
-export function formatCurrency(amount: number): string {
+export function formatCurrency(amount: number, decimals = 2): string {
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',
-    minimumFractionDigits: 3,
-    maximumFractionDigits: 3,
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
   }).format(amount)
 }
 

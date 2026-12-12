@@ -331,6 +331,24 @@ export function FuelForm({ entry, onSuccess }: FuelFormProps) {
         </div>
 
         <div className="space-y-2">
+          <Label htmlFor="totalAmount">Total Amount (₹)</Label>
+          <Input
+            id="totalAmount"
+            type="number"
+            step="0.001"
+            min="0"
+            value={totalAmount}
+            onChange={(e) => {
+              const amount = parseFloat(e.target.value) || 0
+              if (formData.ratePerLitre > 0) {
+                setFormData({ ...formData, litres: amount / formData.ratePerLitre })
+              }
+            }}
+          />
+          {errors.litres && <p className="text-sm text-red-600">{errors.litres}</p>}
+        </div>
+
+        <div className="space-y-2">
           <Label htmlFor="odometerReading">Odometer Reading (km)</Label>
           <Input
             id="odometerReading"
