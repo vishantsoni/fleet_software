@@ -48,6 +48,7 @@ export function FuelForm({ entry, onSuccess }: FuelFormProps) {
   const [calculatedEconomy, setCalculatedEconomy] = useState<number | null>(null)
   const [hasPreviousFill, setHasPreviousFill] = useState(false)
   const [isCalculating, setIsCalculating] = useState(false)
+  const [totalAmountInput, setTotalAmountInput] = useState<string>('')
   const [previewError, setPreviewError] = useState('')
 
   const [formData, setFormData] = useState({
@@ -312,7 +313,7 @@ export function FuelForm({ entry, onSuccess }: FuelFormProps) {
             step="0.001"
             min="0.001"
             value={formData.litres}
-            onChange={(e) => setFormData({ ...formData, litres: parseFloat(e.target.value) || 0 })}
+            onChange={(e) => setFormData({ ...formData, litres: parseFloat((parseFloat(e.target.value) || 0).toFixed(3)) })}
           />
           {errors.litres && <p className="text-sm text-red-600">{errors.litres}</p>}
         </div>
@@ -325,7 +326,7 @@ export function FuelForm({ entry, onSuccess }: FuelFormProps) {
             step="0.001"
             min="0.001"
             value={formData.ratePerLitre}
-            onChange={(e) => setFormData({ ...formData, ratePerLitre: parseFloat(e.target.value) || 0 })}
+            onChange={(e) => setFormData({ ...formData, ratePerLitre: parseFloat((parseFloat(e.target.value) || 0).toFixed(3)) })}
           />
           {errors.ratePerLitre && <p className="text-sm text-red-600">{errors.ratePerLitre}</p>}
         </div>
@@ -337,11 +338,12 @@ export function FuelForm({ entry, onSuccess }: FuelFormProps) {
             type="number"
             step="0.001"
             min="0"
-            value={totalAmount}
+            value={totalAmountInput}
             onChange={(e) => {
+              setTotalAmountInput(e.target.value)
               const amount = parseFloat(e.target.value) || 0
               if (formData.ratePerLitre > 0) {
-                setFormData({ ...formData, litres: amount / formData.ratePerLitre })
+                setFormData({ ...formData, litres: parseFloat((amount / formData.ratePerLitre).toFixed(3)) })
               }
             }}
           />
@@ -362,10 +364,6 @@ export function FuelForm({ entry, onSuccess }: FuelFormProps) {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 bg-gray-50 rounded-lg">
-        <div className="space-y-2">
-          <Label>Total Amount (₹)</Label>
-          <div className="text-2xl font-bold text-primary">{totalAmount.toFixed(3)}</div>
-        </div>
         <div className="space-y-2">
           <Label>KM Since Last Fill</Label>
           <div className="text-2xl font-bold text-primary">
@@ -401,3 +399,4 @@ export function FuelForm({ entry, onSuccess }: FuelFormProps) {
     </form>
   )
 }
+

@@ -202,6 +202,7 @@ export async function listTrips(filters: {
   driverId?: string
   status?: string
   tripType?: string
+  partyName?: string
   startDate?: string
   endDate?: string
 }) {
@@ -209,7 +210,7 @@ export async function listTrips(filters: {
   if (!auth.success) return { success: false, error: auth.error }
 
   try {
-    const { page = 1, limit = 20, vehicleId, driverId, status, tripType, startDate, endDate } = filters
+    const { page = 1, limit = 20, vehicleId, driverId, status, tripType, partyName, startDate, endDate } = filters
 
     const where: any = {}
 
@@ -217,6 +218,7 @@ export async function listTrips(filters: {
     if (driverId) where.driverId = driverId
     if (status) where.status = status
     if (tripType) where.tripType = tripType
+    if (partyName) where.partyName = { contains: partyName, mode: 'insensitive' }
 
     if (startDate || endDate) {
       where.tripDate = {}
@@ -284,3 +286,4 @@ export async function getTrip(id: string) {
     return { success: false, error: 'An unknown error occurred' }
   }
 }
+

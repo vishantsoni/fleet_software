@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Label } from '@/components/ui/label'
+import { Input } from '@/components/ui/input'
 import { SearchableSelect } from '@/components/ui/searchable-select'
 import { Calendar, Filter, X } from 'lucide-react'
 import { listVehiclesAction } from '@/server/actions'
@@ -25,13 +26,12 @@ export function TripFilters({ initialStartDate, initialEndDate, initialTripType 
   const [endDate, setEndDate] = useState(initialEndDate || '')
   const [tripType, setTripType] = useState(initialTripType || '')
   const [vehicleId, setVehicleId] = useState('')
-  const [driverId, setDriverId] = useState('')
+  const [partyName, setPartyName] = useState('')
   const [vehicles, setVehicles] = useState<{ id: string; vehicleNo: string }[]>([])
   const [drivers, setDrivers] = useState<{ id: string; fullName: string }[]>([])
 
   useEffect(() => {
     listVehiclesAction(1, 1000).then((r: any) => { if (r.success && 'vehicles' in r) setVehicles(r.vehicles) })
-    listDriversAction(1, 1000, undefined, 'ACTIVE').then((r: any) => { if (r.success && 'drivers' in r) setDrivers(r.drivers) })
   }, [])
 
   useEffect(() => {
@@ -40,7 +40,7 @@ export function TripFilters({ initialStartDate, initialEndDate, initialTripType 
     setTripType(initialTripType || '')
   }, [initialStartDate, initialEndDate, initialTripType])
 
-  const hasFilters = Boolean(startDate || endDate || tripType || vehicleId || driverId)
+  const hasFilters = Boolean(startDate || endDate || tripType || vehicleId || partyName)
 
   const updateUrl = useCallback(() => {
     const params = new URLSearchParams(searchParams.toString())
@@ -49,24 +49,24 @@ export function TripFilters({ initialStartDate, initialEndDate, initialTripType 
     if (endDate) params.set('endDate', endDate); else params.delete('endDate')
     if (tripType) params.set('tripType', tripType); else params.delete('tripType')
     if (vehicleId) params.set('vehicleId', vehicleId); else params.delete('vehicleId')
-    if (driverId) params.set('driverId', driverId); else params.delete('driverId')
+    if (partyName) params.set('partyName', partyName); else params.delete('partyName')
     const query = params.toString()
     router.push(query ? `${pathname}?${query}` : pathname)
-  }, [router, pathname, searchParams, startDate, endDate, tripType, vehicleId, driverId])
+  }, [router, pathname, searchParams, startDate, endDate, tripType, vehicleId, partyName])
 
   const clearFilters = () => {
     setStartDate('')
     setEndDate('')
     setTripType('')
     setVehicleId('')
-    setDriverId('')
+    setPartyName('')
     const params = new URLSearchParams(searchParams.toString())
     params.delete('page')
     params.delete('startDate')
     params.delete('endDate')
     params.delete('tripType')
     params.delete('vehicleId')
-    params.delete('driverId')
+    params.delete('partyName')
     const query = params.toString()
     router.push(query ? `${pathname}?${query}` : pathname)
   }
@@ -121,22 +121,14 @@ export function TripFilters({ initialStartDate, initialEndDate, initialTripType 
           />
         </div>
         <div className="space-y-1">
-          <Label htmlFor="filterDriver">Driver</Label>
-          <SearchableSelect
-            id="filterDriver"
-            value={driverId || 'all'}
-            onChange={(value) => setDriverId(value === 'all' ? '' : value)}
-            placeholder="All drivers"
-            searchPlaceholder="Search driver..."
-            emptyMessage="No drivers found"
-            options={[{ value: 'all', label: 'All drivers' }, ...drivers.map((d) => ({ value: d.id, label: d.fullName }))]}
-          />
+          <Label htmlFor="filterParty">Party</Label>
+          <Input value={partyName} onChange={(e) => setPartyName(e.target.value)} placeholder="Party name" className="w-48" />
         </div>
         <div className="flex items-end">
           <Button
             type="button"
             onClick={updateUrl}
-            disabled={!startDate && !endDate && !tripType && !vehicleId && !driverId}
+            disabled={!startDate && !endDate && !tripType && !vehicleId && !partyName}
             className="h-10 px-4"
           >
             <Filter className="mr-2 h-4 w-4" /> Apply
@@ -151,4 +143,5 @@ export function TripFilters({ initialStartDate, initialEndDate, initialTripType 
     </div>
   )
 }
+
 
