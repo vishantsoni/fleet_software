@@ -222,6 +222,9 @@ export function AnalyticsContent({ data }: AnalyticsContentProps) {
         <Link href="/analytics/fleet-pnl">
           <Button>Fleet P&L Report</Button>
         </Link>
+        <Link href="/analytics/vehicle-monthly-pnl">
+          <Button>Vehicle Monthly P&L</Button>
+        </Link>
       </div>
     </div>
   )

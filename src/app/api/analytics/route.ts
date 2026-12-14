@@ -4,6 +4,8 @@ import {
   getVehiclePnL,
   getKPIs,
   getRevenueByPeriod,
+  getVehicleMonthlyPnL,
+  getVehicleMonthlyPnLSummary,
 } from '@/server/actions/analytics'
 
 export async function POST(request: NextRequest) {
@@ -11,28 +13,39 @@ export async function POST(request: NextRequest) {
     const body = await request.json()
     const { type = 'kpis', vehicleId, workshopId, period = 'month', startDate, endDate } = body
 
+    const start = startDate ? new Date(startDate) : new Date(0)
+    const end = endDate ? (() => { const d = new Date(endDate); d.setHours(23, 59, 59, 999); return d })() : new Date()
+
     switch (type) {
       case 'fleet-pnl': {
-        const result = await getFleetPnL(new Date(startDate), new Date(endDate))
+        const result = await getFleetPnL(start, end)
         return NextResponse.json(result)
       }
       case 'vehicle-pnl': {
         if (!vehicleId) {
           return NextResponse.json({ error: 'vehicleId required' }, { status: 400 })
         }
-        const result = await getVehiclePnL(vehicleId, startDate ? new Date(startDate) : new Date(0), endDate ? new Date(endDate) : new Date())
+        const result = await getVehiclePnL(vehicleId, start, end)
+        return NextResponse.json(result)
+      }
+      case 'vehicle-monthly-pnl': {
+        const result = await getVehicleMonthlyPnL(start, end, vehicleId)
+        return NextResponse.json(result)
+      }
+      case 'vehicle-monthly-pnl-summary': {
+        const result = await getVehicleMonthlyPnLSummary(start, end, vehicleId)
         return NextResponse.json(result)
       }
       case 'revenue-by-period': {
-        const result = await getRevenueByPeriod(startDate ? new Date(startDate) : new Date(0), endDate ? new Date(endDate) : new Date())
+        const result = await getRevenueByPeriod(start, end)
         return NextResponse.json(result)
       }
       case 'kpis':
       default: {
         const result = await getKPIs({
           workshopId,
-          startDate: startDate ? new Date(startDate) : undefined,
-          endDate: endDate ? new Date(endDate) : undefined,
+          startDate: startDate ? start : undefined,
+          endDate: endDate ? end : undefined,
         })
         return NextResponse.json(result)
       }

@@ -59,3 +59,22 @@ export interface RevenueByPeriod {
   cost: number
   profit: number
 }
+
+export interface VehicleMonthlyPnL {
+  vehicleId: string
+  vehicleNo: string
+  month: string
+  year: number
+  totalRevenue: number
+  fuelCost: number
+  maintenanceCost: number
+  tyreCost: number
+  expenseCost: number
+  batteryCost: number
+  totalCost: number
+  netProfit: number
+  profitMargin: number
+  totalKm: number
+  cpk: number | null
+  rpk: number | null
+}
