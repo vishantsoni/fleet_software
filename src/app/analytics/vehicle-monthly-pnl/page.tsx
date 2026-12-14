@@ -8,7 +8,9 @@ export default function VehicleMonthlyPnLPage() {
       <div className="space-y-6">
         <div>
           <h1 className="text-3xl font-bold">Vehicle Monthly P&L</h1>
-          <p className="text-muted-foreground">Month-wise profit and loss analysis per vehicle</p>
+          <p className="text-muted-foreground">
+            Vehicle-wise &amp; month-wise P&amp;L with trip revenue and expense entries
+          </p>
         </div>
 
         <Suspense fallback={<div>Loading monthly P&L...</div>}>

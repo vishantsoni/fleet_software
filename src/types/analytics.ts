@@ -78,3 +78,25 @@ export interface VehicleMonthlyPnL {
   cpk: number | null
   rpk: number | null
 }
+
+export type PnLEntryCategory =
+  | 'FUEL'
+  | 'MAINTENANCE'
+  | 'TYRE'
+  | 'EXPENSE'
+  | 'BATTERY'
+  | 'TRIP_REVENUE'
+
+export interface VehiclePnLEntry {
+  id: string
+  date: string
+  vehicleId: string
+  vehicleNo: string
+  category: PnLEntryCategory
+  title: string
+  details: string
+  partyOrDriver: string | null
+  paymentInfo: string | null
+  amount: number
+  totalKm: number | null
+}

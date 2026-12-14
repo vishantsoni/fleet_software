@@ -6,15 +6,45 @@ import {
   getRevenueByPeriod,
   getVehicleMonthlyPnL,
   getVehicleMonthlyPnLSummary,
+  getVehiclePnLEntries,
 } from '@/server/actions/analytics'
+
+function parseStartDate(value?: string) {
+  if (!value) return new Date(0)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return new Date(`${value}T00:00:00.000Z`)
+  }
+  return new Date(value)
+}
+
+function parseEndDate(value?: string) {
+  if (!value) return new Date()
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return new Date(`${value}T23:59:59.999Z`)
+  }
+  const d = new Date(value)
+  d.setHours(23, 59, 59, 999)
+  return d
+}
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
-    const { type = 'kpis', vehicleId, workshopId, period = 'month', startDate, endDate } = body
+    const {
+      type = 'kpis',
+      vehicleId,
+      workshopId,
+      startDate,
+      endDate,
+      start: legacyStart,
+      end: legacyEnd,
+    } = body
 
-    const start = startDate ? new Date(startDate) : new Date(0)
-    const end = endDate ? (() => { const d = new Date(endDate); d.setHours(23, 59, 59, 999); return d })() : new Date()
+    const resolvedStart = startDate || legacyStart || undefined
+    const resolvedEnd = endDate || legacyEnd || undefined
+
+    const start = parseStartDate(resolvedStart)
+    const end = parseEndDate(resolvedEnd)
 
     switch (type) {
       case 'fleet-pnl': {
@@ -36,6 +66,10 @@ export async function POST(request: NextRequest) {
         const result = await getVehicleMonthlyPnLSummary(start, end, vehicleId)
         return NextResponse.json(result)
       }
+      case 'vehicle-pnl-entries': {
+        const result = await getVehiclePnLEntries(start, end, vehicleId)
+        return NextResponse.json(result)
+      }
       case 'revenue-by-period': {
         const result = await getRevenueByPeriod(start, end)
         return NextResponse.json(result)
@@ -44,8 +78,8 @@ export async function POST(request: NextRequest) {
       default: {
         const result = await getKPIs({
           workshopId,
-          startDate: startDate ? start : undefined,
-          endDate: endDate ? end : undefined,
+          startDate: resolvedStart ? start : undefined,
+          endDate: resolvedEnd ? end : undefined,
         })
         return NextResponse.json(result)
       }

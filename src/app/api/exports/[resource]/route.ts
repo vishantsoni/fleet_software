@@ -4,6 +4,14 @@ import { NextRequest, NextResponse } from 'next/server'
 import { authOptions } from '@/server/auth/options'
 import prisma from '@/lib/prisma'
 import type { Prisma } from '@prisma/client'
+import {
+  PNL_ENTRY_CATEGORY_LABELS,
+  buildVehiclePnLEntries,
+  computeVehicleMonthlyPnL,
+  fetchVehiclePnLRawData,
+  getTargetVehicles,
+  summarizeVehicleMonthlyPnL,
+} from '@/server/utils/vehicle-pnl'
 
 export const runtime = 'nodejs'
 
@@ -56,13 +64,12 @@ function parseExportDateRange(searchParams: URLSearchParams): ExportDateRange {
   }
 }
 
-async function createWorkbook(
-  filename: string,
+function addStyledWorksheet(
+  workbook: ExcelJS.Workbook,
   sheetName: string,
   columns: ExportColumn[],
   rows: ExportRow[]
 ) {
-  const workbook = new ExcelJS.Workbook()
   const worksheet = workbook.addWorksheet(sheetName)
   worksheet.columns = columns
   worksheet.addRows(rows)
@@ -77,6 +84,17 @@ async function createWorkbook(
     from: 'A1',
     to: `${String.fromCharCode(64 + columns.length)}1`,
   }
+  return worksheet
+}
+
+async function createMultiSheetWorkbook(
+  filename: string,
+  sheets: Array<{ sheetName: string; columns: ExportColumn[]; rows: ExportRow[] }>
+) {
+  const workbook = new ExcelJS.Workbook()
+  for (const sheet of sheets) {
+    addStyledWorksheet(workbook, sheet.sheetName, sheet.columns, sheet.rows)
+  }
 
   const file = Buffer.from(await workbook.xlsx.writeBuffer())
   return new NextResponse(file, {
@@ -86,6 +104,15 @@ async function createWorkbook(
       'Cache-Control': 'no-store',
     },
   })
+}
+
+async function createWorkbook(
+  filename: string,
+  sheetName: string,
+  columns: ExportColumn[],
+  rows: ExportRow[]
+) {
+  return createMultiSheetWorkbook(filename, [{ sheetName, columns, rows }])
 }
 
 export async function GET(request: NextRequest, { params }: { params: { resource: string } }) {
@@ -496,174 +523,44 @@ export async function GET(request: NextRequest, { params }: { params: { resource
     }
 
     if (params.resource === 'vehicle-monthly-pnl') {
-      const where: Prisma.VehicleWhereInput = { status: 'ACTIVE' }
-      const vehicleId = searchParams.get('vehicleId')
-      if (vehicleId) where.id = vehicleId
+      const vehicleId = searchParams.get('vehicleId') || undefined
+      const vehicles = await getTargetVehicles(vehicleId)
+      const raw = await fetchVehiclePnLRawData(
+        vehicles.map((v) => v.id),
+        dateFilter
+      )
 
-      const vehicles = await prisma.vehicle.findMany({
-        where,
-        select: { id: true, vehicleNo: true },
-      })
+      const monthlyResult = computeVehicleMonthlyPnL(vehicles, raw)
+      const summaryResult = summarizeVehicleMonthlyPnL(monthlyResult)
+      const entriesResult = buildVehiclePnLEntries(vehicles, raw)
 
-      const vehicleIds = vehicles.map((v) => v.id)
-
-      const [trips, fuelEntries, maintenanceJobs, tyres, expenses, batteries] = await Promise.all([
-        prisma.trip.findMany({
-          where: {
-            vehicleId: { in: vehicleIds },
-            status: 'COMPLETED',
-            ...(dateFilter ? { tripDate: dateFilter } : {}),
-          },
-          select: { vehicleId: true, revenue: true, totalKm: true, tripDate: true },
+      const grandTotals = summaryResult.reduce(
+        (acc, item) => ({
+          totalRevenue: acc.totalRevenue + item.totalRevenue,
+          fuelCost: acc.fuelCost + item.fuelCost,
+          maintenanceCost: acc.maintenanceCost + item.maintenanceCost,
+          tyreCost: acc.tyreCost + item.tyreCost,
+          expenseCost: acc.expenseCost + item.expenseCost,
+          batteryCost: acc.batteryCost + item.batteryCost,
+          totalCost: acc.totalCost + item.totalCost,
+          netProfit: acc.netProfit + item.netProfit,
+          totalKm: acc.totalKm + item.totalKm,
         }),
-        prisma.fuelEntry.findMany({
-          where: {
-            vehicleId: { in: vehicleIds },
-            ...(dateFilter ? { entryDate: dateFilter } : {}),
-          },
-          select: { vehicleId: true, totalAmount: true, entryDate: true },
-        }),
-        prisma.maintenanceJob.findMany({
-          where: {
-            vehicleId: { in: vehicleIds },
-            ...(dateFilter ? { jobDate: dateFilter } : {}),
-          },
-          select: { vehicleId: true, totalCost: true, jobDate: true },
-        }),
-        prisma.tyre.findMany({
-          where: {
-            vehicleId: { in: vehicleIds },
-            ...(dateFilter ? { purchaseDate: dateFilter } : {}),
-          },
-          select: { vehicleId: true, purchaseCost: true, purchaseDate: true },
-        }),
-        prisma.expense.findMany({
-          where: {
-            vehicleId: { in: vehicleIds },
-            ...(dateFilter ? { expenseDate: dateFilter } : {}),
-          },
-          select: { vehicleId: true, amount: true, expenseDate: true },
-        }),
-        prisma.battery.findMany({
-          where: {
-            vehicleId: { in: vehicleIds },
-            ...(dateFilter ? { purchaseDate: dateFilter } : {}),
-          },
-          select: { vehicleId: true, purchaseCost: true, purchaseDate: true },
-        }),
-      ])
-
-      const monthlyData = new Map<string, any>()
-
-      const vehicleMap = new Map(vehicles.map((v) => [v.id, v.vehicleNo]))
-
-      function getMonthKey(date: Date | string, vehicleId: string) {
-        const d = new Date(date)
-        const year = d.getFullYear()
-        const month = String(d.getMonth() + 1).padStart(2, '0')
-        return `${vehicleId}-${year}-${month}`
-      }
-
-      function initMonthData(key: string, vehicleId: string, year: number, month: number) {
-        if (!monthlyData.has(key)) {
-          monthlyData.set(key, {
-            vehicleId,
-            vehicleNo: vehicleMap.get(vehicleId) || '',
-            month: `${year}-${String(month).padStart(2, '0')}`,
-            year,
-            totalRevenue: 0,
-            fuelCost: 0,
-            maintenanceCost: 0,
-            tyreCost: 0,
-            expenseCost: 0,
-            batteryCost: 0,
-            totalCost: 0,
-            netProfit: 0,
-            profitMargin: 0,
-            totalKm: 0,
-            cpk: null,
-            rpk: null,
-          })
+        {
+          totalRevenue: 0,
+          fuelCost: 0,
+          maintenanceCost: 0,
+          tyreCost: 0,
+          expenseCost: 0,
+          batteryCost: 0,
+          totalCost: 0,
+          netProfit: 0,
+          totalKm: 0,
         }
-        return monthlyData.get(key)!
-      }
+      )
 
-      for (const trip of trips) {
-        const key = getMonthKey(trip.tripDate, trip.vehicleId)
-        const d = new Date(trip.tripDate)
-        const data = initMonthData(key, trip.vehicleId, d.getFullYear(), d.getMonth() + 1)
-        data.totalRevenue += Number(trip.revenue)
-        data.totalKm += Number(trip.totalKm)
-      }
-
-      for (const entry of fuelEntries) {
-        const key = getMonthKey(entry.entryDate, entry.vehicleId)
-        const d = new Date(entry.entryDate)
-        const data = initMonthData(key, entry.vehicleId, d.getFullYear(), d.getMonth() + 1)
-        data.fuelCost += Number(entry.totalAmount)
-      }
-
-      for (const job of maintenanceJobs) {
-        const key = getMonthKey(job.jobDate, job.vehicleId)
-        const d = new Date(job.jobDate)
-        const data = initMonthData(key, job.vehicleId, d.getFullYear(), d.getMonth() + 1)
-        data.maintenanceCost += Number(job.totalCost)
-      }
-
-      for (const tyre of tyres) {
-        const key = getMonthKey(tyre.purchaseDate, tyre.vehicleId)
-        const d = new Date(tyre.purchaseDate)
-        const data = initMonthData(key, tyre.vehicleId, d.getFullYear(), d.getMonth() + 1)
-        data.tyreCost += Number(tyre.purchaseCost)
-      }
-
-      for (const exp of expenses) {
-        const key = getMonthKey(exp.expenseDate, exp.vehicleId)
-        const d = new Date(exp.expenseDate)
-        const data = initMonthData(key, exp.vehicleId, d.getFullYear(), d.getMonth() + 1)
-        data.expenseCost += Number(exp.amount)
-      }
-
-      for (const bat of batteries) {
-        const key = getMonthKey(bat.purchaseDate, bat.vehicleId)
-        const d = new Date(bat.purchaseDate)
-        const data = initMonthData(key, bat.vehicleId, d.getFullYear(), d.getMonth() + 1)
-        data.batteryCost += Number(bat.purchaseCost)
-      }
-
-      const result: any[] = []
-      for (const data of monthlyData.values()) {
-        data.totalCost = data.fuelCost + data.maintenanceCost + data.tyreCost + data.expenseCost + data.batteryCost
-        data.netProfit = data.totalRevenue - data.totalCost
-        data.profitMargin = data.totalRevenue > 0 ? (data.netProfit / data.totalRevenue) * 100 : 0
-        data.cpk = data.totalKm > 0 ? data.totalCost / data.totalKm : null
-        data.rpk = data.totalKm > 0 ? data.totalRevenue / data.totalKm : null
-        result.push(data)
-      }
-
-      result.sort((a, b) => {
-        if (a.vehicleNo !== b.vehicleNo) return a.vehicleNo.localeCompare(b.vehicleNo)
-        return a.month.localeCompare(b.month)
-      })
-
-      return createWorkbook('vehicle-monthly-pnl.xlsx', 'Vehicle Monthly P&L', [
-        { header: 'Vehicle No', key: 'vehicleNo', width: 18 },
-        { header: 'Month', key: 'month', width: 14 },
-        { header: 'Revenue', key: 'totalRevenue', width: 18 },
-        { header: 'Fuel Cost', key: 'fuelCost', width: 18 },
-        { header: 'Maintenance Cost', key: 'maintenanceCost', width: 18 },
-        { header: 'Tyre Cost', key: 'tyreCost', width: 16 },
-        { header: 'Expense Cost', key: 'expenseCost', width: 16 },
-        { header: 'Battery Cost', key: 'batteryCost', width: 16 },
-        { header: 'Total Cost', key: 'totalCost', width: 16 },
-        { header: 'Net Profit', key: 'netProfit', width: 16 },
-        { header: 'Margin %', key: 'profitMargin', width: 14 },
-        { header: 'Total KM', key: 'totalKm', width: 14 },
-        { header: 'CPK', key: 'cpk', width: 14 },
-        { header: 'RPK', key: 'rpk', width: 14 },
-      ], result.map((item) => ({
+      const summaryRows: ExportRow[] = summaryResult.map((item) => ({
         vehicleNo: item.vehicleNo,
-        month: item.month,
         totalRevenue: item.totalRevenue,
         fuelCost: item.fuelCost,
         maintenanceCost: item.maintenanceCost,
@@ -672,11 +569,121 @@ export async function GET(request: NextRequest, { params }: { params: { resource
         batteryCost: item.batteryCost,
         totalCost: item.totalCost,
         netProfit: item.netProfit,
-        profitMargin: item.profitMargin ? item.profitMargin.toFixed(1) : 0,
+        profitMargin: item.totalRevenue > 0 ? Number(item.profitMargin.toFixed(1)) : 'N/A',
         totalKm: item.totalKm,
-        cpk: item.cpk !== null ? item.cpk.toFixed(2) : '',
-        rpk: item.rpk !== null ? item.rpk.toFixed(2) : '',
-      })))
+        cpk: item.cpk !== null ? Number(item.cpk.toFixed(2)) : 'N/A',
+        rpk: item.rpk !== null ? Number(item.rpk.toFixed(2)) : 'N/A',
+      }))
+
+      if (summaryRows.length > 0) {
+        const grandMargin =
+          grandTotals.totalRevenue > 0
+            ? Number(((grandTotals.netProfit / grandTotals.totalRevenue) * 100).toFixed(1))
+            : 'N/A'
+        summaryRows.push({
+          vehicleNo: 'Grand Total',
+          totalRevenue: grandTotals.totalRevenue,
+          fuelCost: grandTotals.fuelCost,
+          maintenanceCost: grandTotals.maintenanceCost,
+          tyreCost: grandTotals.tyreCost,
+          expenseCost: grandTotals.expenseCost,
+          batteryCost: grandTotals.batteryCost,
+          totalCost: grandTotals.totalCost,
+          netProfit: grandTotals.netProfit,
+          profitMargin: grandMargin,
+          totalKm: grandTotals.totalKm,
+          cpk:
+            grandTotals.totalKm > 0
+              ? Number((grandTotals.totalCost / grandTotals.totalKm).toFixed(2))
+              : 'N/A',
+          rpk:
+            grandTotals.totalKm > 0
+              ? Number((grandTotals.totalRevenue / grandTotals.totalKm).toFixed(2))
+              : 'N/A',
+        })
+      }
+
+      return createMultiSheetWorkbook('vehicle-monthly-pnl.xlsx', [
+        {
+          sheetName: 'Vehicle Summary',
+          columns: [
+            { header: 'Vehicle No', key: 'vehicleNo', width: 18 },
+            { header: 'Revenue (Trip)', key: 'totalRevenue', width: 18 },
+            { header: 'Fuel Cost', key: 'fuelCost', width: 16 },
+            { header: 'Maintenance Cost', key: 'maintenanceCost', width: 18 },
+            { header: 'Tyre Cost', key: 'tyreCost', width: 14 },
+            { header: 'Expense Cost', key: 'expenseCost', width: 16 },
+            { header: 'Battery Cost', key: 'batteryCost', width: 16 },
+            { header: 'Total Cost', key: 'totalCost', width: 16 },
+            { header: 'Net Profit', key: 'netProfit', width: 16 },
+            { header: 'Margin %', key: 'profitMargin', width: 12 },
+            { header: 'Total KM', key: 'totalKm', width: 14 },
+            { header: 'CPK', key: 'cpk', width: 12 },
+            { header: 'RPK', key: 'rpk', width: 12 },
+          ],
+          rows: summaryRows,
+        },
+        {
+          sheetName: 'Monthly Breakdown',
+          columns: [
+            { header: 'Vehicle No', key: 'vehicleNo', width: 18 },
+            { header: 'Month', key: 'month', width: 14 },
+            { header: 'Revenue (Trip)', key: 'totalRevenue', width: 18 },
+            { header: 'Fuel Cost', key: 'fuelCost', width: 16 },
+            { header: 'Maintenance Cost', key: 'maintenanceCost', width: 18 },
+            { header: 'Tyre Cost', key: 'tyreCost', width: 14 },
+            { header: 'Expense Cost', key: 'expenseCost', width: 16 },
+            { header: 'Battery Cost', key: 'batteryCost', width: 16 },
+            { header: 'Total Cost', key: 'totalCost', width: 16 },
+            { header: 'Net Profit', key: 'netProfit', width: 16 },
+            { header: 'Margin %', key: 'profitMargin', width: 12 },
+            { header: 'Total KM', key: 'totalKm', width: 14 },
+            { header: 'CPK', key: 'cpk', width: 12 },
+            { header: 'RPK', key: 'rpk', width: 12 },
+          ],
+          rows: monthlyResult.map((item) => ({
+            vehicleNo: item.vehicleNo,
+            month: item.month,
+            totalRevenue: item.totalRevenue,
+            fuelCost: item.fuelCost,
+            maintenanceCost: item.maintenanceCost,
+            tyreCost: item.tyreCost,
+            expenseCost: item.expenseCost,
+            batteryCost: item.batteryCost,
+            totalCost: item.totalCost,
+            netProfit: item.netProfit,
+            profitMargin: item.totalRevenue > 0 ? Number(item.profitMargin.toFixed(1)) : 'N/A',
+            totalKm: item.totalKm,
+            cpk: item.cpk !== null ? Number(item.cpk.toFixed(2)) : '',
+            rpk: item.rpk !== null ? Number(item.rpk.toFixed(2)) : '',
+          })),
+        },
+        {
+          sheetName: 'Expense & Trip Entries',
+          columns: [
+            { header: 'Date', key: 'date', width: 14 },
+            { header: 'Vehicle No', key: 'vehicleNo', width: 18 },
+            { header: 'Category', key: 'category', width: 16 },
+            { header: 'Description', key: 'title', width: 32 },
+            { header: 'Details', key: 'details', width: 36 },
+            { header: 'Driver / Party / Vendor', key: 'partyOrDriver', width: 24 },
+            { header: 'Payment / Mode', key: 'paymentInfo', width: 22 },
+            { header: 'KM', key: 'totalKm', width: 12 },
+            { header: 'Amount', key: 'amount', width: 16 },
+          ],
+          rows: entriesResult.map((entry) => ({
+            date: entry.date.slice(0, 10),
+            vehicleNo: entry.vehicleNo,
+            category: PNL_ENTRY_CATEGORY_LABELS[entry.category],
+            title: entry.title,
+            details: entry.details,
+            partyOrDriver: entry.partyOrDriver || '',
+            paymentInfo: entry.paymentInfo || '',
+            totalKm: entry.totalKm !== null ? entry.totalKm : '',
+            amount: entry.amount,
+          })),
+        },
+      ])
     }
 
     return NextResponse.json({ error: 'Export type not found.' }, { status: 404 })
