@@ -113,8 +113,8 @@ export const FuelEntrySchema = z.object({
   driverId: z.string().optional().nullable(),
   bankAccountId: z.string().optional().nullable(),
   fuelType: z.enum(['DIESEL', 'PETROL', 'CNG', 'ELECTRIC']),
-  litres: z.number().positive().multipleOf(0.01),
-  ratePerLitre: z.number().positive().multipleOf(0.01),
+  litres: z.number().positive().multipleOf(0.001),
+  ratePerLitre: z.number().positive().multipleOf(0.001),
   totalAmount: z.number().nonnegative().optional(),
   odometerReading: z.number().int().nonnegative(),
 })
